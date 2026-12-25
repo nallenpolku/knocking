@@ -64,24 +64,42 @@ button.go{background:var(--red);border-color:var(--red);color:#1b0502;font-weigh
 #book h2{font-size:36px}#book h3{font-size:23px;margin:26px 0 6px}
 #book header{display:flex;justify-content:space-between;align-items:center}
 #notes p{margin:0 0 8px}#notes b{font-weight:700}
-#map{display:block;width:100%;max-width:440px;margin:18px auto 0;overflow:visible}#map text{fill:var(--ink);font-size:14px;text-anchor:middle}#map .nm{font:400 17px "IM Fell DW Pica",Georgia,serif}#map .dim{fill:var(--dim)}
-#map rect{fill:#17383c;stroke:var(--line)}#map path{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 4}#map .off rect{fill:none;stroke-dasharray:3 4}#map .off text{fill:var(--dim)}#map .new rect{fill:none;stroke:var(--red);stroke-width:2}#map .here rect{fill:var(--ink)}#map .here text{fill:var(--bg)}
+.sheet header{display:flex;justify-content:space-between;align-items:center}.sheet button:disabled{opacity:.45;cursor:default}
+.end{margin:6px 0;color:var(--dim);font-size:15px}.card{border:1px solid var(--line);border-radius:4px;margin:6px 0;background:#10282c}.card.up{border-color:var(--ink)}
+.pick{display:flex;gap:12px;align-items:center;width:100%;padding:0;border:0;background:none;text-align:left;font-weight:400;line-height:1.3}.pick img{width:84px;height:84px;flex:none;border-radius:3px 0 0 3px}.pick span{font-size:15px;color:var(--dim);padding:6px 10px 6px 0}.pick b{display:block;font-size:17px;color:var(--ink)}
+.more{padding:10px 12px 12px}.more p{margin:0 0 8px}.gap{display:block;width:100%;margin:6px 0;border-style:dashed;border-color:var(--ink)}
+#claim h2{font-size:36px}#claim h3{font-size:23px;margin:22px 0 6px}#proofs img{width:84px;height:84px;border-radius:3px;display:block;margin-bottom:6px}#proofs button{display:block;width:100%;margin:6px 0;text-align:left;font-weight:400;line-height:1.35}#proofs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#claim footer{position:sticky;bottom:-40px;background:var(--bg);padding:10px 0 40px;margin-bottom:-40px}#claimT{margin:0 0 10px}#claimT:empty{display:none}#tell{width:100%}
 #places{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#places :disabled{opacity:.6;cursor:default}
 #end h2{font-size:40px;margin-top:8vh}
 </style>
 <section id="intro" class="sheet">
 <h1>Three knocks</h1>
-<p>The police are at your door. They say your fiancée is dead and that you killed her. You can’t remember last night.</p>
-<p>This instant is frozen. Look around. The notebook has hints, but only if you ask.</p>
+<p>The police are at your door. They say your fiancée is dead and that you killed her. You remember last night only in pieces.</p>
+<p>This instant is frozen. Look around, put the night back in order, and answer them. The notebook has hints, but only if you ask.</p>
 <div class="acts"><button id="goMotion" class="go">Look by moving the phone</button><button id="goDrag">Look by dragging</button></div>
 <small id="msg">Moving the phone needs a phone browser. It feels smoothest with screen rotation locked.</small>
 </section>
 <section id="book" class="sheet" hidden>
 <header><h2>Notebook</h2><button id="close">Close</button></header>
-<svg id="map" viewBox="0 0 340 380" role="img" aria-label="Map of memories"></svg>
+<h3>Go to</h3>
 <div id="places"></div>
+<h3>That night</h3>
+<p class="sub">Pick up a moment, then choose where it belongs.</p>
+<div id="line"></div>
+<button id="hold" class="go">This is how it went</button><p id="holdT" role="status"></p>
+<h3 id="restH">Not in order yet</h3>
+<div id="rest"></div>
+<h3>This morning and now</h3>
 <div id="notes"></div>
 <p></p><button id="hint">Give me a hint</button> <button id="easy" aria-pressed="false">Guidance off</button><p id="hintT"></p>
+</section>
+<section id="claim" class="sheet" hidden>
+<header><h2>Answer him</h2><button id="unclaim">Not yet</button></header>
+<p>“A sergeant passed here at ten past ten. The door was open. You were inside, and Ilona was dead on this floor.”</p>
+<p class="sub">Two things together have to prove him wrong.</p>
+<div id="proofs"></div>
+<footer><p id="claimT" role="status"></p><button id="tell" class="go" disabled>Tell him</button></footer>
 </section>
 <section id="end" class="sheet" hidden>
 <h2 id="endT"></h2>
@@ -104,236 +122,124 @@ const TIME=[
  {ink:[.13,.05,.03],mid:[.66,.32,.15],lit:[1,.88,.62]},
  {ink:[.12,.03,.07],mid:[.58,.2,.3],lit:[1,.87,.82]}];
 const SCENES=[
- {name:'The hallway',eye:[0,1.5,0],times:['Now','That night','Three weeks before','Some day'],
+ {name:'The hallway',eye:[0,1.5,0],times:['Now','That night','Before','That night'],
   light:[[[.1,2.15,-.75],1.7,.24],[[.45,1.5,-1.0],1.0,.26],[[.1,2.15,-.6],1.9,.3],[[.2,1.9,-1.1],1.9,.34]]},
- {name:'The dinner',eye:[0,1.22,0],times:['This morning','That night','A year before','After the glass'],
+ {name:'The dinner',eye:[0,1.22,0],times:['This morning','That night','Before','That night'],
   light:[[[.9,1.9,-2.3],1.5,.3],[[0,1.78,-1.05],1.8,.17],[[.7,2.0,-1.3],2.0,.36],[[-.6,1.9,-1.35],1.8,.2]]},
- {name:'The marina',eye:[0,1.5,0],times:['This morning','That night','That autumn','Five minutes later'],
+ {name:'The marina',eye:[0,1.5,0],times:['This morning','That night','Before','That night'],
   light:[[[1.5,4,.5],4.5,.42],[[-.72,2.5,-1.95],2.6,.17],[[-2.5,4,1],6,.45],[[-.72,2.5,-1.95],2.6,.2]]},
- {name:'Her office',eye:[0,1.5,0],times:['This morning','That evening','Two weeks before','Late that night'],
+ {name:'Her office',eye:[0,1.5,0],times:['This morning','That night','Before','That night'],
   light:[[[1.0,2.2,-1.9],1.8,.34],[[.1,2.25,-1.2],1.9,.2],[[1.0,2.3,-1.7],2.2,.38],[[.35,1.75,-1.45],1.5,.19]]},
- {name:'The boathouse',eye:[0,1.5,0],times:['This morning','That night','An old summer','An hour from now'],
+ {name:'The boathouse',eye:[0,1.5,0],times:['This morning','That night','Before','That night'],
   light:[[[-1.5,3.6,.4],3.6,.4],[[.15,2.45,-1.75],2.3,.17],[[2,4,.2],5.5,.42],[[-.45,2.3,-1.0],2.2,.26]]}];
 const W=SCENES.flatMap((s,i)=>TIME.map((t,j)=>({...t,name:s.times[j],lamp:s.light[j][0],pow:s.light[j][1],amb:s.light[j][2]})));
 const RING=[0,2,3,1];                // clockwise from upright, one time per quarter turn
 const wrap=d=>((d+180)%360+360)%360-180;
 
-/* THE MAP. A view is numbered scene*4+time, and every view starts locked except the first.
-   Rule: a link between scenes never changes how the phone is held, so it always joins two views of the same time.
-     0 hallway now    --the detective-->  2 hallway before        (turn right)
-     2 hallway before ==ringed date==>    6 dinner, a year before (stay right)
-     6 a year before  --the ring-->       4 dinner now            (turn upright)
-     4 dinner now     --the ring-->       5 dinner that night     (turn left)
-     5 that night     ==her other coat==> 1 hallway that night    (stay left)
-     Hearing about the coat also puts the aspirin in Ilona's pocket in 2. It can be seen there but not taken.
-     0 hallway now    ==aspirin==>        4 dinner now --> 7 after the glass (stay upright, then turn over)
-     7 after the glass --the Kestrel--> 0 the scarf under the table, shown to the detective (upright)
-     0 hallway now    ==the detective==>  8 marina this morning   (stay upright)
-     8 this morning   --the clock-->      9 marina that night     (turn left)
-     8 this morning   --harbour board-->  10 marina that autumn   (turn right)
-     9 that night     --clock, red light--> 11 five minutes later (turn over)
-     11 five minutes later --the radio--> 0 ask the detective who reported it (upright)
-     10 that autumn   ==Ilona==>          14 office two weeks before (stay right)
-     14 two weeks before --the coat-->    0 unpick the hem, show the photograph (upright)
-     14 two weeks before --the diary-->   13 office that evening  (turn left)
-     13 that evening  --the cabinet-->    12 office this morning  (turn upright)
-     12 this morning  --my glove-->       15 office late that night (turn over)
-     0 hallway now    ==the detective==>  16 boathouse this morning (stay upright)
-     16 this morning  --the padlock-->    17 boathouse that night (turn left)
-     16 this morning  --the mark-->       18 boathouse, an old summer (turn right)
-     17 and 18, her three knocks -->      16 the door again --> 0 tell the detective (upright)
-     0 telling him    -->                 19 boathouse, an hour from now (turn over)
-     19 the door      ==three knocks==>   3 hallway some day, the ending (stay upside down)
-   What happened: the man in the scarf drugged the player and carried Ilona to the Kestrel, where someone else was waiting.
-   The man is Rask, who owns the Kestrel and was paid for losing her. The other is Hagen, the second officer at the door.
-   He took her keys, brought the player home, left her phone there and tore the page from the calendar, so that it would
-   look as if she came home and never left. In the hall the player fell against the table and pulled his scarf off.
-   In the morning the player went back to Skerry House to look for her, and was home again just before the knock.
-   Second rule: things can only be done in the hallway now. Everything else already happened, so reaching into it fails.
-   3, the hallway some day, is the ending. 19 and 3 are the only views of the future. */
-const LINKS=[[2,6],[1,5],[0,4,344],[0,8,-4],[10,14],[0,16,352],[19,3,-12]]; // scene-to-scene links, drawn on the map once both ends are open. The third number is explained in drawMap()
-const state={easy:false,notes:[],read:[],flags:{},views:{0:1},been:{0:1},scene:0};
+/* THE NIGHT: a test of a different core. Looking never unlocks anything. The player observes, then concludes.
+   A view is numbered scene*4+time. Open from the start: the present, this morning, and the eight moments of that night.
+   Closed in this test: every "before" view, and the two views of the future (3 and 19).
+   NIGHT is the solution: the eight moments in order. Each neighbouring pair is settled by something visible:
+     13 office     Ilona is free, wears her ring and is about to go out
+     5  dinner     the ring is on her finger, the glass is full
+     7  dinner     the ring is on the table, she is carried out
+     9  marina     five past ten, she is in the cabin
+     11 marina     ten past ten, the Kestrel casts off
+     17 boathouse  the Kestrel is inside, Ilona is led in
+     15 office     "she stays in the boathouse", and he still wears the scarf
+     1  hallway    the scarf is on the floor
+   Texts must never state the order or the conclusion. */
+const NIGHT=[13,5,7,9,11,17,15,1];
+const DAY=[0,4,8,12,16];             // the present and this morning
+const AIM={13:[-8,-8],5:[0,-8],7:[-12,-6],9:[2,-2],11:[0,2],17:[0,0],15:[5,-6],1:[6,-30]}; // where each card's picture looks, in degrees
+// What answers the sergeant's report: proof that I was elsewhere at ten past ten, and that Ilona was alive after it
+const ELSEWHERE=['11:clock','11:radio'], ALIVE=['17:rap','17:man','15:talk'];
+const state={easy:false,notes:[],read:[],flags:{},views:Object.fromEntries([...NIGHT,...DAY].map(w=>[w,1])),been:{0:1},scene:0,
+ met:[],                              // moments of the night, in the order the player found them
+ order:[],held:false};                // the player's timeline, and whether it has been accepted
 const F=()=>state.flags, open=w=>!!state.views[w], noted=k=>state.notes.includes(k);
-const unlock=w=>{if(!open(w)){state.views[w]=1;if(state.easy){chime(true);try{navigator.vibrate?.(40)}catch{}}}};
-// What leaks through while a view is locked: a title and a thought that points at the way in
-const LOCK=[null,
- ()=>['A gap','This hallway, in the dark. Was I even here?'],
- ()=>['An ordinary day','Morning light, somebody laughing. It slips away.'],
- ()=>['Knocking','Three knocks, softer than the detective’s. I know that hand. I can’t answer it yet.'],
- ()=>['The same table','Cold, and nobody there.'],
- ()=>['That Friday','Two glasses, a candle. Then nothing.'],
- ()=>['Somewhere with water','I don’t remember this yet.'],
- ()=>noted('5:glass')?['My head','The floor. Someone’s shoes. It hurts too much to hold on to.']:['Nothing','There is something under here. I can’t reach it.'],
- ()=>['Boats','Rope and cold iron. I was there.'],
- ()=>['The same quay','Wet boards under my knees, and a clock.'],
- ()=>['Paint','Fresh paint, gulls, Ilona counting under her breath.'],
- ()=>open(11)?['A radio','Somebody is saying my address out loud.']:['A red light','It comes closer. Then nothing.'],
- ()=>['A desk','Paper everywhere. I must have stood here.'],
- ()=>['Six o’clock','I came to fetch her. She was putting something away.'],
- ()=>['Small stitches','Ilona, bent over something grey.'],
- ()=>noted('12:glove')?['A chair','I can’t lift my head. They talk as if I weren’t there.']:['Drawers','One after another, in the dark.'],
- ()=>['A door','At the end of the quay. I tried it, I think.'],
- ()=>['Black water','A lamp, and wet footsteps on the boards.'],
- ()=>['Warm boards','Bare feet. Somebody laughing, and knocking.'],
- ()=>F().knock?['The same door','It hasn’t happened yet. It depends on what I say.']:['The same door','I can’t see it. I don’t think it has happened.']];
+const unlock=w=>{if(!open(w))state.views[w]=1};
+const LOCK=Array.from({length:20},(_,w)=>()=>w%4===2?['Another day','Daylight, and voices. It has nothing to do with that night.']:['Nothing','Nothing has happened here yet.']);
 
 // Clue: id, position, radius in metres, title, text (or a function), and optionally:
-//  act: a button; opens: a view it unlocks; seen: an effect; when: only there once this is true.
+//  act: a button; seen: an effect; when: only there once this is true.
 const CAL=[-1.05,1.5,-1.15], C=(id,at,r,title,text,x={})=>({id,at,r,title,text,...x});
-// Reaching into a memory: the player learns by trying that nothing there can be taken
-const grasp=()=>F().need&&!F().aspirin&&{label:'Take the aspirin',run(){say('Nothing','My fingers close on air. This already happened.',3800)}};
-const knowsScarf=()=>noted('1:scarf')&&(noted('5:man')||noted('7:carry'));
-// The present moves by one breath: a full page, because it matters more than a clue
 const moment=(title,lines,ok='Keep looking around')=>{$('endT').textContent=title;$('endB').innerHTML=lines.map(l=>`<p>${l}</p>`).join('');$('endOk').textContent=ok;$('end').hidden=false;$('endOk').focus()};
-const link=(label,view,msg)=>()=>({label,run(){unlock(view);travel(view>>2,msg)}});
-// That night at the marina, the hour and the red light together bring back what came next
-const aboard=()=>{if(noted('9:clock')&&noted('9:torch'))unlock(11)};
-const sewn=()=>F().aspirin&&noted('14:coat');
-// Her way of knocking, seen twice: it turns the noise behind the boathouse door into her
-const hers=()=>noted('17:rap')&&noted('18:ilona');
 const CLUES=[
  [ // 0 Hallway, now
-  C('police',[0,1.35,-2.2],.42,'The detective',()=>
-   F().sent?'He is on his radio, already on his way to the car.':F().shown?(F().knock?'“Where is she?” he asks again. I know that door. I stood in front of it.':noted('15:talk')?'“Where is she?” he asks again. I was in the room when somebody said it.':'“Where is she?” he asks Hagen. They took me along that night. Somebody must have said it in front of me.'):
-   F().named?F().photo?'He is waiting for me to say something. I have something better.':'“Ten past ten,” he reads again. My word against a sergeant’s. I need something he can hold.':
-   F().told?(noted('11:radio')?'He is listening. He still believes what he was told.':'“Who was on board?” I don’t know. But a boat has to come from somewhere.'):F().scarf?'His hand is still in the air. Mine isn’t empty any more.':'He says Ilona’s name, then the word murder. Everything stops. I reach for last night and there is nothing there. I have to try to remember.',{opens:2,
-   act:()=>F().sent?link('Go with him',16,['The boathouse','This is still this morning. He hasn’t got here yet.'])()
-    :F().shown?F().knock?{label:'Tell him where she is',run(){F().sent=true;unlock(19);
-     moment('One breath',['“In the boathouse,” I say. “I was at the door this morning. I heard her, and I went home.”','The detective is already talking into his radio.','There is nobody behind him on the step any more. Down in the street, a car door closes.'])}}
-     :noted('15:talk')&&link('Remember the boathouse',16,['The boathouse','This morning. The last building before the open water. Then I gave up and went home.'])()
-    :F().named?F().photo&&!F().shown&&{label:'Show him the photograph',run(){F().shown=true;
-     moment('One breath',['He holds the photograph up to the light for a long time.','“That is the Kestrel,” I say. “Look at the date. She was already lost.”','“And that is Hagen,” he says.','He turns his back on me. “Sergeant. Where is she?”'])}}
-    :F().told?(noted('11:radio')?{label:'Ask who reported it',run(){F().named=true;
-     moment('One breath',['The detective opens his notes.','“A sergeant,” he says. “Harbour Police. He was passing. Your door was open and she was on this floor. Ten past ten.”','“Which sergeant?”','“Hagen,” he says. “He is standing behind me.”'])}}
-     :link('Remember the marina',8,['The marina','This morning. I walked here from Skerry House, looking for a boat.'])()):F().scarf&&{label:'Show him the scarf',run(){
-    if(!F().boat)return say('The detective','His eyes go to it and stay there. “Whose is it?” he says. I don’t know enough to answer.',5000);
-    F().told=true;moment('One breath',['The instant moves, by one breath. The detective looks at the scarf and lowers his hand.','“She was carried onto a boat,” I say. “The Kestrel.”','“Then who was on board?” he says.'])}}}),
-  C('second',[.46,1.45,-2.85],.16,()=>F().named?'Sergeant Hagen':'The second officer',()=>F().shown?'He is looking at the street, not at us. He doesn’t answer.':F().named?'His hand has closed over the torch on his chest.':'He hasn’t looked at me once. There is a torch clipped to his chest, with a red glass.',{when:()=>!F().sent}),
-  C('scarf',[.72,.05,-.84],.24,'Under the table',()=>knowsScarf()?'His scarf. I pulled it off him when I fell.':'Something pale, kicked out of sight.',
-   {when:()=>!F().scarf,act:()=>knowsScarf()&&{label:'Pick up the scarf',run(){F().scarf=true;say('The scarf','Real wool, in my real hand.',3500)}}}),
-  C('calendar',CAL,.36,'The calendar',()=>F().named&&noted('2:card')?'Hagen stood here three weeks ago, with the page in front of him.':open(6)?'The page is gone, but I know what it said now.':'This month has been torn away. I never tear them off early.'),
-  C('coat',[.95,1.25,-1.62],.3,'Her grey coat',()=>F().photo?'The hem hangs open. She sewed it so well.':sewn()?'The pocket is empty. The hem is stiff along one side.':F().aspirin?'The pocket is empty now.':F().need?'Still on its hook. Something rattles in the pocket.':'Still on its hook. Did she go out in winter without it?',
-   {act:()=>sewn()&&!F().photo?{label:'Unpick the hem',run(){F().photo=true;say('A photograph','The Kestrel, with fresh paint. Two men on deck: a white scarf and a police cap.',5000)}}
-    :F().need&&!F().aspirin&&{label:'Take the aspirin',run(){F().aspirin=true;unlock(7);travel(1,['The pain lets go','Our table again. For a moment the floor is where the ceiling was.'])}}}),
-  C('mirror',[1.05,1.55,-.35],.34,'The mirror',()=>'Dried blood at my temple. My memories are still in there somewhere. '+(mode==='motion'?'Roll the phone to reach them.':'Slide the dial to reach them.')),
+  C('police',[0,1.35,-2.2],.42,'The detective',()=>F().told?'“Ten past ten,” he reads again, more slowly.':'“A sergeant passed here at ten past ten,” he says. “The door was open. You were inside, and Ilona was dead on this floor.”',
+   {act:()=>!F().told&&{label:'Answer him',run:openClaim}}),
+  C('second',[.46,1.45,-2.85],.16,'The second officer',()=>F().told?'His hand has closed over the torch on his chest.':'He hasn’t looked at me once. There is a torch clipped to his chest, with a red glass.'),
+  C('scarf',[.72,.05,-.84],.24,'Under the table','A white scarf, kicked out of sight.',{when:()=>!F().told}),
+  C('calendar',CAL,.36,'The calendar','This month has been torn away. I never tear them off early.'),
+  C('coat',[.95,1.25,-1.62],.3,'Her grey coat','On its hook. She went out in winter without it.'),
+  C('mirror',[1.05,1.55,-.35],.34,'The mirror',()=>'Dried blood at my temple. My memories are still in there somewhere, in no order. '+(mode==='motion'?'Roll the phone to reach them.':'Slide the dial to reach them.')),
   C('keys',[.9,.88,-.55],.17,'The bowl','My keys are here, still cold from outside. Hers are gone.')],
  [ // 1 Hallway, that night
-  C('coat',[.95,1.25,-1.62],.3,'Her other coat',()=>F().need?'The grey one. It never left this hook.':'She didn’t wear it that night.',{act:grasp}),
-  C('scarf',[-.25,.05,-1.5],.32,'A white scarf',()=>noted('5:man')||noted('7:carry')?'The man from the bar was in our house. My fingers remember the wool.':'Not mine. Not hers.'),
+  C('coat',[.95,1.25,-1.62],.3,'Her grey coat','On its hook.'),
+  C('scarf',[-.25,.05,-1.5],.32,'The floor','A white scarf. My fingers remember the wool.'),
   C('table',[.7,.42,-.3],.3,'The hall table','Pushed over. There is blood on the edge.'),
-  C('door',[.1,1.2,-2.4],.5,'The front door','Open to the street. The lock isn’t broken. Someone had a key.'),
-  C('calendar',CAL,.36,'The calendar','Half torn off. Whoever did this wanted that page gone, and was in a hurry.'),
-  C('phone',[.38,.03,-1.1],.2,'Her phone','Still lit. How did it get home without her?')],
- [ // 2 Hallway, before
-  C('pocket',[.22,.95,-1.38],.15,'Her pocket','Aspirin, in the grey coat. I wonder if it is still in that pocket.',{when:()=>F().need,act:grasp,seen(){if(!F().pocket)rattle();F().pocket=true}}),
-  C('ilona',[.12,1.55,-1.6],.24,'Ilona','Late as usual, and laughing about it.'),
-  C('calendar',CAL,.36,'The calendar','One Friday is ringed in red. Dinner at Skerry House. That is where I asked her to marry me.',{act:link('Remember Skerry House',6,['Skerry House','A year before. Summer, and the ring in my pocket all day.'])}),
-  C('card',[.85,.89,-.34],.1,'A visiting card','Sergeant Hagen, Harbour Police. Ilona had something to report. He stood here to write it down, and looked at everything on the walls.'),
-  C('mirror',[1.05,1.55,-.35],.34,'The mirror','I look happy. I look like someone else.')],
- [ C('her',[0,1.4,-1.75],.4,'Ilona','She has lost her keys again.',{seen(){
-  if(!F().home){F().home=true;setTimeout(()=>moment('Three knocks',['“I knocked,” she says. “Three times.”','“I heard you,” I say.'],'Stay a while'),4500)}}})], // 3 Hallway, some day
- [ // 4 Dinner, now
-  C('ring',[-.06,.79,-.86],.12,'Her ring','Left on the table. She never takes it off.',{opens:5}),
-  C('glass',[.24,.83,-.7],.12,'My glass','White grains, dried at the bottom. That isn’t sugar.'),
+  C('door',[.1,1.2,-2.4],.5,'The front door','Open to the street. The lock isn’t broken.'),
+  C('calendar',CAL,.36,'The calendar','A page, half torn off.'),
+  C('phone',[.38,.03,-1.1],.2,'Her phone','On the floor, still lit.')],
+ [],[],
+ [ // 4 Dinner, this morning
+  C('ring',[-.06,.79,-.86],.12,'Her ring','Left on the table.'),
+  C('glass',[.24,.83,-.7],.12,'My glass','White grains, dried at the bottom.'),
   C('chair',[-.45,.3,-1.85],.32,'Her chair','On its side. I stood here this morning and asked if anyone had seen her.'),
   C('window',[.85,1.5,-3.1],.6,'The jetty','Empty. The ropes are still wet.')],
- [ // 5 Dinner, that night
-  C('ilona',[0,1.2,-1.72],.26,'Ilona',()=>noted('5:man')&&noted('5:glass')?'“You’ve gone white. You need an aspirin,” she says. “I have some, but it’s in my other coat.”':'She isn’t looking at me. She is looking at something behind me.',
-   {act:()=>noted('5:man')&&noted('5:glass')&&link('Picture the hallway',1,['Home, that night','I don’t remember coming home.'])(),seen(){if(noted('5:man')&&noted('5:glass'))F().need=true}}),
-  C('glass',[.24,.83,-.7],.12,'My glass','Full. I don’t remember ordering it. It tastes bitter.'),
+ [ // 5 Dinner
+  C('ilona',[0,1.2,-1.72],.26,'Ilona','She turns the ring on her finger. She is looking at something behind me.'),
+  C('glass',[.24,.83,-.7],.12,'My glass','Full. I don’t remember ordering it.'),
   C('man',[-.35,1.4,1.65],.4,'The man at the bar','A white scarf. He is watching our table and not hiding it.'),
   C('window',[.85,1.5,-3.1],.6,'The jetty','A boat is tied up with its lights off.')],
- [ // 6 Dinner, a year before
-  C('ring',[.02,.82,-.76],.13,'The ring','My grandmother’s. Ilona has never taken it off since.',{opens:4}),
-  C('ilona',[0,1.2,-1.72],.24,'Ilona','She said yes before I had finished asking.'),
-  C('window',[.85,1.5,-3.1],.6,'The jetty','Summer. We stayed until they put the chairs up.')],
- [ // 7 Dinner, after the glass
-  C('carry',[-1.0,1.2,-2.2],.42,'The white scarf','He is carrying her out. Her hand is gripping his sleeve. She is alive.'),
-  C('ring',[-.06,.79,-.86],.12,'Her ring','Already on the table, next to my hand. She took it off herself.'),
-  C('glass',[.24,.8,-.7],.13,'My glass','Knocked over. So this is where I lost the night.'),
-  C('boat',[.95,1.4,-3.1],.42,'The boat','Lights on now, and a name on the stern: Kestrel. He is still in here. So who lit them?',{seen(){F().boat=true}})],
+ [],
+ [ // 7 Dinner
+  C('carry',[-1.0,1.2,-2.2],.42,'The white scarf','He is carrying Ilona. Her hand is gripping his sleeve.'),
+  C('ring',[-.06,.79,-.86],.12,'Her ring','On the table, next to my hand.'),
+  C('glass',[.24,.8,-.7],.13,'My glass','Knocked over.'),
+  C('boat',[.95,1.4,-3.1],.42,'The boat','Its lights are on. There is a name on the stern: Kestrel.')],
  [ // 8 Marina, this morning
-  C('board',[1.5,1.6,-1.75],.45,'The harbour board','Kestrel, owner Rask. Struck out: lost with all her gear, the second of October. But I saw her last night.',{opens:10}),
-  C('clock',[-1.25,2.55,-2.5],.36,'The harbour clock','Ten to nine. I looked up at this clock last night, too.',{opens:9}),
+  C('board',[1.5,1.6,-1.75],.45,'The harbour board','Kestrel, owner Rask. Struck out: lost with all her gear, the second of October.'),
+  C('clock',[-1.25,2.55,-2.5],.36,'The harbour clock','Ten to nine.'),
   C('berth',[.3,0,-2.9],.6,'An empty berth','Nobody is supposed to use this one. The ropes are wet.')],
- [ // 9 Marina, that night
-  C('clock',[-1.25,2.55,-2.5],.36,'The harbour clock','Five past ten. My knees won’t hold me.',{seen:aboard}),
-  C('torch',[-.95,1.3,-3.6],.4,'On deck','Somebody with a red light on his chest. I can’t see a face.',{seen:aboard}),
-  C('man',[.85,1.35,-1.5],.36,'The white scarf','He has me by the collar. He is talking to the red light, not to me.'),
+ [ // 9 Marina
+  C('clock',[-1.25,2.55,-2.5],.36,'The harbour clock','Five past ten.'),
+  C('torch',[-.95,1.3,-3.6],.4,'On deck','Somebody with a red light on his chest. I can’t see a face.'),
+  C('man',[.85,1.35,-1.5],.36,'The white scarf','He has me by the collar. My knees won’t hold me.'),
   C('cabin',[.42,1.02,-3.2],.24,'The cabin window','Ilona’s hand, flat against the glass.')],
- [ // 10 Marina, that autumn
-  C('ilona',[.75,1.4,-1.6],.38,'Ilona',()=>F().named?'She took a photograph of a boat that isn’t there, with two men on it. I never asked what she did with it.':'She counts the boats for the harbour office. “They were paid for that one,” she says. “It’s supposed to be at the bottom.” She lifts her camera.',
-   {act:()=>F().named&&link('Follow her to her office',14,['Her office','Two weeks before. She hasn’t heard me come in.'])()}),
-  C('deck',[-.95,1.2,-3.6],.42,'On deck','Two men, close together. They stop talking when they see the camera.'),
-  C('board',[1.5,1.6,-1.75],.4,'The harbour board','Kestrel is already struck out. She is right there, with fresh paint over half her name.')],
- [ // 11 Marina, five minutes later
-  C('radio',[0,1.5,-1.55],.4,'The red light','A police cap. A red torch on his chest. He tells his radio my address, then Ilona’s name, then the word murder.'),
-  C('clock',[-1.25,2.55,-2.5],.36,'The harbour clock','Ten past ten. I haven’t been home yet.'),
-  C('boat',[1.0,.7,-3.3],.45,'The Kestrel','Dark again, and casting off. The cabin is empty.')],
+ [],
+ [ // 11 Marina
+  C('radio',[0,1.5,-1.55],.4,'The red light','A police cap. He tells his radio my address, then Ilona’s name, then the word murder.'),
+  C('clock',[-1.25,2.55,-2.5],.36,'The harbour clock','Ten past ten.'),
+  C('boat',[1.0,.7,-3.3],.45,'The Kestrel','Dark, and casting off.')],
  [ // 12 Office, this morning
-  C('drawers',[-1.35,.8,-2.5],.42,'The filing cabinet','Every drawer pulled out. The lock isn’t broken. They had her keys.'),
-  C('tin',[.5,.83,-1.45],.15,'Her sewing tin','They went through everything else. Needles, and a reel of grey thread.'),
-  C('glove',[1.0,.04,-1.15],.26,'A glove','Mine, under the visitor’s chair. I wasn’t wearing gloves this morning.',{opens:15})],
- [ // 13 Office, that evening
+  C('drawers',[-1.35,.8,-2.5],.42,'The filing cabinet','Every drawer pulled out. The lock isn’t broken.'),
+  C('tin',[.5,.83,-1.45],.15,'Her sewing tin','Needles, and a reel of grey thread.'),
+  C('glove',[1.0,.04,-1.15],.26,'A glove','Mine, under the visitor’s chair. I wasn’t wearing gloves this morning.')],
+ [ // 13 Office
   C('ilona',[-.4,1.45,-2.3],.27,'Ilona','“Won’t you be cold?” I ask. “I left the grey one at home,” she says. “On purpose.”'),
-  C('cabinet',[-1.35,.8,-2.75],.3,'The filing cabinet','She locks it and drops the keys in her bag. She tries the handle twice.',{opens:12}),
-  C('window',[1.1,1.6,-3.2],.45,'The harbour','Dark already. One boat out there without lights.')],
- [ // 14 Office, two weeks before
-  C('coat',[.05,.82,-1.42],.26,'Her grey coat','Inside out on the desk. She is closing the hem with small stitches. There is something flat inside.'),
-  C('ilona',[0,1.25,-2.15],.24,'Ilona','“I told the police about the boat,” she says. “Nobody has called.” She doesn’t look up.'),
-  C('diary',[-.62,.79,-1.4],.17,'Her desk diary','That Friday, six o’clock: my name, and two small glasses drawn next to it.',{opens:13})],
- [ // 15 Office, late that night
+  C('cabinet',[-1.35,.8,-2.75],.3,'The filing cabinet','She locks it and drops the keys in her bag.'),
+  C('window',[1.1,1.6,-3.2],.45,'The harbour','Dark. One boat out there without lights.')],
+ [],
+ [ // 15 Office
   C('talk',[-1.1,1.35,-2.2],.4,'The white scarf','“It isn’t here,” he says. “Then she stays in the boathouse until she tells us,” says the red light.'),
   C('hagen',[.72,1.4,-2.1],.34,'The red light','He lifts the lid of her sewing tin, looks inside, and puts it back.')],
  [ // 16 Boathouse, this morning
-  C('lock',[0,1.16,-2.5],.15,'A padlock','New, on a door this old. The scratches around it are fresh.',{opens:17}),
-  C('mark',[.93,1.4,-2.55],.2,'A mark on the post','A small boat, cut with a knife, and an I for Ilona. I made that, some summer.',{opens:18}),
-  C('door',[-.38,.75,-2.55],.3,'The door',()=>hers()?'Three soft knocks. A pause. Three again. That was never a boat.':'Something soft, again and again, against the wood. I told myself it was a boat.',{seen(){if(hers())F().knock=true}})],
- [ // 17 Boathouse, that night
-  C('rap',[-.5,1.45,-2.45],.3,'Ilona','She looks back at me. Her knuckles touch the door frame, three times. He thinks she is holding on.',{seen(){if(!F().rap)knock(.14,.42);F().rap=true}}),
-  C('man',[.62,1.4,-2.9],.26,'The white scarf','He has her by the arm. A new padlock hangs open from his finger.'),
-  C('kestrel',[.06,1.1,-4.3],.3,'Inside','The Kestrel, with her lamps lit. This is where you keep a boat that has sunk.')],
- [ // 18 Boathouse, an old summer
-  C('ilona',[-.3,1.45,-2.05],.36,'Ilona','No keys, as usual. She knocks, although there is nobody inside. Three times, the way she always does.'),
-  C('mark',[.93,1.4,-2.55],.2,'A mark on the post','Still white. I cut it while she went through her pockets.')],
- [ // 19 Boathouse, an hour from now
-  C('door',[.1,1.15,-2.5],.36,'The door','Three knocks, from the inside.',{act:()=>({label:'Open the door',run(){unlock(3);travel(0,['Some day','Three knocks.']);setTimeout(()=>knock(.32,.4),900)}})}),
-  C('police',[-1.05,1.45,-1.85],.36,'The detective','He has cut the lock. He steps aside and leaves the door to me.'),
-  C('lock',[.32,.05,-1.8],.2,'The padlock','On the ground. It was so small.')]];
+  C('lock',[0,1.16,-2.5],.15,'A padlock','New, on a door this old.'),
+  C('door',[-.38,.75,-2.55],.3,'The door','Something soft, again and again, against the wood. I told myself it was a boat.')],
+ [ // 17 Boathouse
+  C('rap',[-.5,1.45,-2.45],.3,'Ilona','She looks back at me. Her knuckles touch the door frame, three times.',{seen(){if(!F().rap)knock(.14,.42);F().rap=true}}),
+  C('man',[.62,1.4,-2.9],.26,'The white scarf','He has Ilona by the arm. A padlock hangs open from his finger.'),
+  C('kestrel',[.06,1.1,-4.3],.3,'Inside','The Kestrel, with her lamps lit.')],
+ [],[]];
 // Hints: [still relevant while, a nudge, the plain answer]. The first relevant one is used, and only when asked for.
 const HINTS=[
- [()=>!state.been[2],'I should take a look at myself.','Look at the detective, then in the mirror on the right-hand wall. Then turn the phone to the right.'],
- [()=>!open(6),'Mornings used to be ordinary here.','Turn right in the hallway and look at the calendar.'],
- [()=>!open(4),'What did I carry in my pocket all day?','A year before, look at the ring. Then hold the phone upright.'],
- [()=>!open(5),'She never takes it off.','Look at the ring on the table now. Then turn the phone to the left.'],
- [()=>!F().need,'I am not well, and she is not calm. Why?','That night, look at your glass, then at the man at the bar behind you, then at Ilona again.'],
- [()=>!F().pocket&&!F().aspirin,'When did she last wear the other coat?','In the hallway, turn right to three weeks before. Look at Ilona’s pocket.'],
- [()=>!F().aspirin,'I can’t take anything out of a memory. Where am I really?','In the hallway, hold the phone upright and look at the grey coat.'],
- [()=>!F().boat,'There is one way I haven’t held this night.','At the dinner, turn the phone upside down and look out of the window.'],
- [()=>!noted('1:scarf'),'He was in my house that night.','In the hallway, turn left and look at the floor by the door.'],
- [()=>!F().scarf,'He went home without something. Where is it now?','Hold the phone upright in the hallway and look at the floor by the table. It helps to have seen the man who wore it.'],
- [()=>!F().told,'Who needs to see what I found?','Show the scarf to the detective.'],
- [()=>!open(8),'A boat has to come from somewhere.','In the hallway now, look at the detective and remember the marina.'],
- [()=>!open(9),'What time is it? What time was it?','At the marina, hold the phone upright and look up at the clock. Then turn the phone to the left.'],
- [()=>!open(11),'What did I see on that quay, and when?','At the marina, turn left. Look at the clock and at the red light on the boat.'],
- [()=>!noted('11:radio'),'He came closer. I can’t have been standing up straight.','At the marina, turn the phone upside down and look at the man in front of you.'],
- [()=>!F().named,'Somebody told the police before I was even home.','In the hallway, hold the phone upright and ask the detective who reported it.'],
- [()=>!open(14),'It is his word against mine. Who else was counting the boats?','At the marina, look at the harbour board with the phone upright. Then turn it to the right, look at Ilona and follow her to her office.'],
- [()=>!noted('14:coat'),'Ilona never mends anything.','In her office, turn right to two weeks before and look at what is on the desk.'],
- [()=>!F().photo,'It never left its hook.','In the hallway, hold the phone upright, look at the grey coat and unpick the hem.'],
- [()=>!F().shown,'Now I have something he can hold.','Show the photograph to the detective.'],
- [()=>!open(13),'What was she doing on Friday, before dinner?','In her office, turn right and look at the diary on the desk.'],
- [()=>!open(12),'She locked something that evening. Is it still locked?','In her office, turn left and look at the filing cabinet.'],
- [()=>!open(15),'I have been in this room more often than I remember.','In her office, hold the phone upright and look at the floor by the visitor’s chair.'],
- [()=>!noted('15:talk'),'They talked in front of me.','In her office, turn the phone upside down and look at the man in the white scarf.'],
- [()=>!open(16),'They named a place. Who is asking for it?','In the hallway now, look at the detective and remember the boathouse.'],
- [()=>!noted('17:rap'),'Who puts a new lock on an old door?','At the boathouse, hold the phone upright and look at the padlock. Then turn the phone to the left and look at Ilona.'],
- [()=>!noted('18:ilona'),'I have been here before, in better weather.','At the boathouse, hold the phone upright and look at the mark on the post to the right of the door. Then turn the phone to the right and look at Ilona.'],
- [()=>!F().knock,'What did I hear this morning?','At the boathouse, hold the phone upright and look at the lower left half of the door again.'],
- [()=>!F().sent,'I know where she is. Who needs to know?','In the hallway, hold the phone upright and tell the detective where she is.'],
- [()=>!open(3),'He is on his way. It hasn’t happened yet.','Go to the boathouse, turn the phone upside down, look at the door and open it.'],
- [()=>!F().home,'Somebody is at the door.','In the hallway, hold the phone upside down and look at the door.'],
- [()=>true,'She is home.','She is home. There is nothing left to find.']];
+ [()=>!state.met.length,'I should take a look at myself.','Look in the mirror on the right-hand wall. Then turn to the left or upside down, in any of the five places.'],
+ [()=>state.met.length<NIGHT.length,'There is more of that night than I have seen.','The night has eight moments. All five places have one when turned to the left. The dinner, the marina and the office have another one upside down.'],
+ [()=>!state.held,'Some things only change once. A ring comes off. A scarf is lost. A boat goes in.','In order: the office with Ilona, the dinner, Ilona carried out, the marina at five past ten, the marina at ten past, the boathouse, the office with the two men, the hallway.'],
+ [()=>!F().told,'He said two things. Where I was, and that she was dead.','Show him the harbour clock at ten past ten, and Ilona at the boathouse.'],
+ [()=>true,'That is as far as this test goes.','That is as far as this test goes.']];
 
 /* ---------- Geometry: primitives baked into one vertex list per world ---------- */
 // Vertex: position 3, normal 3, face uv + size 4 (used for engraved edges), albedo 1, kind 1.
@@ -697,7 +603,7 @@ cv.addEventListener('pointerdown',e=>downAt=[e.clientX,e.clientY,e.timeStamp]);
 cv.addEventListener('pointerup',e=>{if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<8&&e.timeStamp-downAt[2]<300)act()});
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>grab=null);
 const keys={};
-addEventListener('keydown',e=>{if(mode==='idle'||!$('book').hidden)return;if(e.target===$('dial')&&/^Arrow/.test(e.key))return;keys[e.key.toLowerCase()]=1;if(/^Arrow/.test(e.key))e.preventDefault()});
+addEventListener('keydown',e=>{if(mode==='idle'||!$('book').hidden||!$('claim').hidden)return;if(e.target===$('dial')&&/^Arrow/.test(e.key))return;keys[e.key.toLowerCase()]=1;if(/^Arrow/.test(e.key))e.preventDefault()});
 addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
 $('dial').addEventListener('input',e=>{if(mode!=='motion')dialV=+e.target.value});
 
@@ -717,7 +623,7 @@ function tuned(){
 // A view that has just opened shows through the current one for about a second, once, without a word
 let bleed=null,bleedWait=0;const bled={};
 function bleedThrough(T,dt){
- if(!state.easy||T.world<0||jump>0||!$('book').hidden){bleed=null;bleedWait=0;return T}
+ if(!state.easy||T.world<0||jump>0||!$('book').hidden||!$('claim').hidden){bleed=null;bleedWait=0;return T}
  if(!bleed){const w=[0,1,2,3].map(t=>state.scene*4+t).find(w=>open(w)&&!state.been[w]&&!bled[w]);if(w==null)return T;
   bleedWait+=dt;if(bleedWait<1.6)return T;bled[w]=1;bleedWait=0;bleed={w,t:0}}
  bleed.t+=dt/1.3;if(bleed.t>=1){bleed=null;return T}
@@ -826,7 +732,7 @@ function frame(now){
   if(Math.abs(cam.f[1])<.85)lastRoll=cam.roll;dialV=wrap(dialV+wrap(lastRoll-dialV)*Math.min(1,dt*9))}
  if(document.activeElement!==$('dial')||mode==='motion'||keys.q||keys.e)$('dial').value=dialV;
  turnHud();const T=tuned();if(gl)draw(bleedThrough(T,dt),now/1000);
- if(mode!=='idle'&&$('book').hidden)play(T,dt,now);
+ if(mode!=='idle'&&$('book').hidden&&$('claim').hidden)play(T,dt,now);
  score(T,now);
 }
 let lens=1;                           // focal scale of the last frame, reused to place glints
@@ -859,49 +765,82 @@ function play(T,dt,now){
  // Cross into another memory: static rises, the scene swaps under it, static falls
  if(travelTo!=null){jump=Math.min(1,jump+dt*2.2);if(jump>=1){state.scene=travelTo;travelTo=null;recentre(); /* arrive facing the scene, wherever the player happens to stand */ if(arrive)say(...arrive,4200)}}
  else jump=Math.max(0,jump-dt*1.3);
- if(T.world>=0)state.been[T.world]=1;ticks();
+ if(T.world>=0){state.been[T.world]=1;if(NIGHT.includes(T.world)&&!state.met.includes(T.world))state.met.push(T.world)}ticks();
  const e=eye();let best=null,score=1;
  if(T.world>=0)for(const c of CLUES[T.world]){if(!there(c))continue;const v=sub(c.at,e),dist=Math.hypot(...v),ang=Math.acos(clamp(dot(norm(v),cam.f),-1,1)),s=ang/Math.atan(c.r/dist);if(s<score){score=s;best=c}}
  glints(T,e,best);
  const id=best?T.world+':'+best.id:'';if(id!==target){target=id;dwell=0}
  dwell+=dt;$('ring').setAttribute('opacity',best?1:.35);$('ring').setAttribute('r',best?16:13);
  if(now>toast){
-  if(best&&dwell>.25){hot=best;hotUntil=now+1600;const t=read(best),rk=best.id+t;say(typeof best.title==='function'?best.title():best.title,t);if(!state.read.includes(rk)){state.read.push(rk);chime(false)}note(id);best.seen?.();if(best.opens!=null)unlock(best.opens)}
+  if(best&&dwell>.25){hot=best;hotUntil=now+1600;const t=read(best),rk=best.id+t;say(typeof best.title==='function'?best.title():best.title,t);if(!state.read.includes(rk)){state.read.push(rk);chime(false)}note(id);best.seen?.()}
   else if(T.lock!=null){hot=null;say(...LOCK[T.lock]())}
   else if(!best&&(!hot?.act?.()||now>hotUntil)){hot=null;$('say').classList.remove('on')}
  }else hot=null;
  const a=hot?.act?.(),k=a?a.label:'';if(k!==actKey){actKey=k;$('act').hidden=!k;$('act').textContent=k}
- $('station').textContent=T.lock!=null?'Not yet':T.world<0?'Between times':W[T.world].name;
+ $('station').textContent=T.lock!=null?'Closed':T.world<0?'Between times':W[T.world].name;
 }
 
 /* ---------- Notebook and map ---------- */
 function note(k){if(state.notes.includes(k))return;state.notes.push(k);$('count').textContent=state.notes.length}
-// Each scene is drawn as a compass: now on top, that night left, before right, the locked view below. Lines are links that kept the phone's orientation.
-const found=i=>i===0||[0,1,2,3].some(t=>open(i*4+t));
-function drawMap(){
- const cx=170,H=184,pos=[[0,-46],[-106,0],[106,0],[0,46]],Y=i=>78+i*H,now=tuned().world;let h='';
- for(const[a,b,side]of LINKS)if(open(a)&&open(b)&&(b!==4||F().aspirin)){const t=a%4,x=cx+pos[t][0],ya=Y(a>>2)+pos[t][1],yb=Y(b>>2)+pos[t][1];
-  // Neighbours join straight down. The rest run past the edge of the map, at x = side.
-  h+=side==null?`<path d="M${x} ${ya+15}V${yb-15}"/>`:`<path d="M${cx+(side>cx?56:-56)} ${ya}H${side}V${yb}H${cx+(side>cx?56:-56)}"/>`}
- const last=SCENES.findIndex((_,i)=>!found(i)),shown=last<0?SCENES.length:last+1;   // the found ones, and one blank after them
- for(let s=0;s<shown;s++){const y=Y(s);if(!found(s)){h+=`<text class="dim" x="${cx}" y="${y-20}">Somewhere I can’t remember</text>`;continue}
-  h+=`<text class="nm" x="${cx}" y="${y+6}">${SCENES[s].name}</text>`;
-  pos.forEach(([dx,dy],t)=>{const w=s*4+t,known=open(w)&&(state.easy||state.been[w]),c=!known?'off':w===now?'here':state.been[w]?'':'new',x=cx+dx,label=known?W[w].name:'?';
-   h+=`<g class="${c}"><rect x="${x-56}" y="${y+dy-15}" width="112" height="30" rx="3"/><text x="${x}" y="${y+dy+5}">${label.replace(/^(Two|Three|Five) /,m=>({Two:2,Three:3,Five:5})[m.trim()]+' ')}</text></g>`})}
- $('map').innerHTML=h;$('map').setAttribute('viewBox',`-16 0 372 ${last<0?shown*H-28:last*H+80}`);
+const titleOf=c=>typeof c.title==='function'?c.title():c.title;
+const seenIn=w=>CLUES[w].filter(c=>noted(w+':'+c.id));
+// A card's picture: draw that moment once from a fixed direction, and copy the middle of the frame
+const pics={};
+function picture(w){
+ if(pics[w])return pics[w];if(!gl)return'';
+ const keep=[state.scene,cam,yaw,pitch],o=document.createElement('canvas');o.width=o.height=200;
+ state.scene=w>>2;[yaw,pitch]=AIM[w].map(a=>a*rad);cam=dragCam();draw({a:w,b:w,m:0,snow:0,fog:0},0);
+ const n=Math.min(cv.width,cv.height);o.getContext('2d').drawImage(cv,(cv.width-n)/2,(cv.height-n)/2,n,n,0,0,200,200);
+ [state.scene,cam,yaw,pitch]=keep;return pics[w]=o.toDataURL('image/jpeg',.8);
+}
+let held=null;                        // the card picked up in the timeline
+const card=(w,inLine)=>`<div class="card ${w===held?'up':''}"><button class="pick" data-pick="${w}" aria-pressed="${w===held}"><img src="${picture(w)}" alt=""><span><b>${SCENES[w>>2].name}</b>${seenIn(w).map(c=>titleOf(c)).join(', ')||'Not looked at closely'}</span></button>`+
+ (w===held?`<div class="more">${seenIn(w).map(c=>`<p><b>${titleOf(c)}.</b> ${read(c)}</p>`).join('')}<button data-go="${w>>2}">Go to ${SCENES[w>>2].name.toLowerCase()}</button>${inLine&&!state.held?` <button data-out="${w}">Take it out</button>`:''}</div>`:'')+'</div>';
+function drawNight(){
+ const line=state.order,rest=state.met.filter(w=>!line.includes(w)),gap=i=>held!=null&&!state.held?`<button class="gap" data-gap="${i}">Here</button>`:'';
+ $('line').innerHTML=`<p class="end">Earlier</p>${gap(0)}${line.map((w,i)=>card(w,true)+gap(i+1)).join('')}<p class="end">Later: three knocks</p>`;
+ $('rest').innerHTML=rest.map(w=>card(w)).join('')||`<p class="sub">${line.length?'Nothing left over.':'Nothing yet.'}</p>`;$('restH').hidden=state.held;$('rest').hidden=state.held;
+ $('hold').hidden=state.held;$('hold').disabled=line.length<NIGHT.length;$('places').innerHTML=SCENES.map((c,i)=>`<button data-go="${i}" ${i===state.scene?'disabled':''}>${c.name}</button>`).join('');
 }
 function openBook(){
- drawMap();const known=SCENES.map((_,i)=>i).filter(found);
- $('places').innerHTML=known.length>1?known.filter(i=>i!==state.scene).map(i=>`<button data-go="${i}">Go to ${SCENES[i].name.toLowerCase()}</button>`).join(''):'';
- $('notes').innerHTML=SCENES.map((s,i)=>[0,2,1,3].map(t=>{const w=i*4+t,c=CLUES[w].filter(c=>noted(w+':'+c.id));return c.length?`<h3>${s.name}, ${s.times[t].toLowerCase()}</h3>`+c.map(c=>`<p><b>${typeof c.title==='function'?c.title():c.title}.</b> ${read(c)}</p>`).join(''):''}).join('')).join('')||'<p class="sub">Nothing yet. Aim at things to remember them.</p>';
+ held=null;$('holdT').textContent=state.held?'That is how it went.':'';drawNight();
+ $('notes').innerHTML=DAY.map(w=>{const c=seenIn(w);return c.length?`<h3>${SCENES[w>>2].name}, ${W[w].name.toLowerCase()}</h3>`+c.map(c=>`<p><b>${titleOf(c)}.</b> ${read(c)}</p>`).join(''):''}).join('')||'<p class="sub">Nothing yet. Aim at things to note them.</p>';
  $('hintT').textContent='';asked=0;$('hint').textContent='Give me a hint';showEasy();$('book').hidden=false;$('book').scrollTop=0;$('close').focus();
 }
 $('bookBtn').onclick=openBook;$('close').onclick=()=>$('book').hidden=true;$('center').onclick=recentre;
-$('places').onclick=e=>{const i=e.target.dataset?.go;if(i!=null)travel(+i,[SCENES[i].name,'Still here. Still frozen.'])};
+$('book').addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.dataset;if(!d)return;
+ if(d.go!=null)return +d.go===state.scene?$('book').hidden=true:travel(+d.go,[SCENES[d.go].name,'']);
+ if(d.pick!=null)held=held===+d.pick?null:+d.pick;
+ else if(d.gap!=null){let i=+d.gap;const at=state.order.indexOf(held);if(at>=0){state.order.splice(at,1);if(at<i)i--}state.order.splice(i,0,held);held=null;chime(false)}
+ else if(d.out!=null){state.order=state.order.filter(w=>w!==+d.out);held=null}
+ else return;
+ $('holdT').textContent=state.held?'That is how it went.':'';drawNight()});
+// Only the whole night is judged, and a wrong one never says where it is wrong
+$('hold').onclick=()=>{held=null;state.held=NIGHT.every((w,i)=>w===state.order[i]);if(state.held)chime(true);$('holdT').textContent=state.held?'It holds. That is how it went.':'No. It can’t have happened like this.';drawNight()};
+
+/* ---------- Answering the detective ---------- */
+let proof=[];
+function openClaim(){
+ proof=[];$('claimT').textContent='';
+ const views=[...state.order,...state.met.filter(w=>!state.order.includes(w)),...DAY.slice(1)].filter(w=>seenIn(w).length);
+ $('proofs').innerHTML=views.map(w=>`<h3>${SCENES[w>>2].name}${DAY.includes(w)?', this morning':''}</h3>${AIM[w]?`<img src="${picture(w)}" alt="">`:''}`+seenIn(w).map(c=>`<button data-proof="${w}:${c.id}" aria-pressed="false"><b>${titleOf(c)}.</b> ${read(c)}</button>`).join('')).join('')||'<p class="sub">I have nothing to show him.</p>';
+ $('tell').disabled=true;$('claim').hidden=false;$('claim').scrollTop=0;$('unclaim').focus();
+}
+$('unclaim').onclick=()=>$('claim').hidden=true;
+$('proofs').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.proof;
+ proof=proof.includes(k)?proof.filter(p=>p!==k):[...proof,k].slice(-2);   // a third choice replaces the oldest
+ for(const x of $('proofs').querySelectorAll('button'))x.setAttribute('aria-pressed',proof.includes(x.dataset.proof));$('tell').disabled=proof.length<2;$('claimT').textContent=''};
+$('tell').onclick=()=>{
+ const ok=proof.some(k=>ELSEWHERE.includes(k))&&proof.some(k=>ALIVE.includes(k));
+ if(!ok)return $('claimT').textContent='He listens. “That doesn’t change what the sergeant saw,” he says.';
+ if(!state.held)return $('claimT').textContent='He frowns. “And which of those came first?” he says. I am not sure enough to answer.';
+ F().told=true;$('claim').hidden=true;
+ moment('One breath',['He takes his time.','“At ten past ten you were on the quay,” he says. “And after that, she was alive.”','“Who told you I was here?” I ask.','“Sergeant Hagen,” he says. “He is standing behind me.”','<span class="sub">This is as far as the test goes.</span>']);
+};
 let asked=0;
 $('hint').onclick=()=>{asked=Math.min(2,asked+1);$('hintT').textContent=HINTS.find(h=>h[0]())[asked];$('hint').textContent='Just tell me'};
 const showEasy=()=>{$('easy').textContent=state.easy?'Guidance on':'Guidance off';$('easy').setAttribute('aria-pressed',state.easy)};
-$('easy').onclick=()=>{state.easy=!state.easy;showEasy();drawMap()};
+$('easy').onclick=()=>{state.easy=!state.easy;showEasy()};
 $('endOk').onclick=()=>$('end').hidden=true;
 
 /* ---------- Starting, with motion if the browser gives it ---------- */
@@ -926,7 +865,7 @@ const boot=d=>{if(d?.views)Object.assign(state,d);$('count').textContent=state.n
 window.claude?.hot?.snapshot?.(()=>state);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 // Handy while tuning the design: game.look(yawDegrees, pitchDegrees), game.tune(degrees)
-window.game={state,cam:()=>({...cam,dial:dialV}),look:(y,p)=>{yaw=y*rad;pitch=p*rad},tune:d=>{dialV=d;$('dial').value=d}};
+window.game={state,clues:CLUES,cam:()=>({...cam,dial:dialV}),look:(y,p)=>{yaw=y*rad;pitch=p*rad},tune:d=>{dialV=d;$('dial').value=d}};
 requestAnimationFrame(frame);
 }
 </script>

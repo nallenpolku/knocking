@@ -14,6 +14,8 @@ Three knocks is a memory mystery for phones. The whole game is one file, `index.
 `DESIGN.md` has a list of rejected ideas. Don't bring them back without asking.
 `STORY.md` separates what is decided from what is only proposed. Don't build a proposal as if it were decided.
 
+**On the branch `night-timeline`, read [NIGHT.md](NIGHT.md) first.** It tests a different core and overrides the other documents.
+
 ## Rules
 
 - Add no dependencies and install no tools without asking first. If a dependency is approved, audit it for known issues before adding it.
