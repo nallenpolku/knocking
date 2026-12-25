@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Three knocks</title>
+<meta name="claude:search" content="A short first-person memory mystery prototype. The police are at the door and the player has lost the night before. The player looks around one frozen instant by turning the phone or dragging, gives the phone a quarter turn to see the same place at another time, and follows clues into other memories. Dark engraved two-tone 3D look. Also: gyroscope game, magic window, amnesia story game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=IM+Fell+DW+Pica&display=swap">
+<style>
+/* One fixed night palette: the game is a dark cabin in either viewer theme. */
+:root{color-scheme:dark;--bg:#08191c;--ink:#f0e6cf;--dim:#b3b9a6;--red:#e5482d;--line:#f0e6cf40}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+h1,h2,h3{font-family:"IM Fell DW Pica",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;font-weight:500;color:var(--ink);background:#08191ccc;border:1px solid var(--line);border-radius:4px;min-height:44px;padding:8px 16px;cursor:pointer}
+button.go{background:var(--red);border-color:var(--red);color:#1b0502;font-weight:700}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#aim{position:fixed;left:50%;top:50%;width:52px;height:52px;margin:-26px;pointer-events:none}
+#aim circle{fill:none;stroke:var(--ink);stroke-width:1.5}
+
+/* Everything readable sits in #hud, which turns in quarter steps against the phone's roll. */
+#hud{position:fixed;left:50%;top:50%;width:100vw;height:100%;transform:translate(-50%,-50%);transition:transform .28s ease-out;pointer-events:none}
+#hud>#tune,#hud>.sheet{pointer-events:auto}
+#rose{display:none;width:44px;height:44px;flex:none}#rose circle{fill:none;stroke:var(--line);stroke-width:1.5}#rose path{fill:var(--red)}
+#hud.roll #rose{display:block}#hud.roll :is(#ticks,#dial){display:none}#hud.roll #tune{padding:10px 16px}#hud.roll #tune label{align-items:center;justify-content:flex-start;gap:14px}#hud.roll #how{margin-left:auto}#hud.roll #say{bottom:92px}
+#hud.wide #tune{right:auto;width:270px;margin:0}#hud.wide #how{display:none}#hud.wide #say{left:302px;bottom:14px;margin:0;max-width:none}
+#top{position:fixed;inset:12px 12px auto;display:flex;gap:8px;justify-content:space-between;pointer-events:none}
+#top button{white-space:nowrap;padding:8px 11px}#top>*{pointer-events:auto}#top div{display:flex;gap:8px}
+#say{position:fixed;left:16px;right:16px;bottom:128px;margin:auto;max-width:520px;text-align:center;pointer-events:none;background:#08191ce0;border-radius:4px;padding:12px 16px;opacity:0;transition:opacity .2s}
+#say.on{opacity:1}#act{display:block;margin:10px auto 0;pointer-events:auto}#say:not(.on) #act{display:none}#say b{display:block;font:400 22px/1.15 "IM Fell DW Pica",Georgia,serif;margin-bottom:4px}
+#tune{position:fixed;left:16px;right:16px;bottom:14px;margin:auto;max-width:520px;background:#08191ce0;border-radius:4px;padding:8px 16px 4px}
+#tune label{display:flex;justify-content:space-between;gap:8px}#station{font:400 20px/1.2 "IM Fell DW Pica",Georgia,serif}#how{color:var(--dim);font-size:15px}
+#ticks{position:relative;height:12px;margin:6px 11px 0}#ticks i{position:absolute;bottom:0;width:2px;height:12px;margin-left:-1px;background:var(--ink)}#ticks i.off{height:5px;opacity:.45}#ticks i.new{background:var(--red);width:4px;margin-left:-2px}
+#pips circle{fill:var(--ink);stroke:none}#rose #pips .off{fill:none;stroke:var(--ink);stroke-width:1;opacity:.5}#rose #pips .new{fill:var(--red);stroke:none}
+#glints{position:fixed;inset:0;pointer-events:none;overflow:hidden}#glints i{position:absolute;left:0;top:0;display:none}
+#glints i::before{content:"";position:absolute;width:12px;height:12px;margin:-6px;background:var(--ink);box-shadow:0 0 0 1px #08191c;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);transform:scale(1.7);animation:pulse 1.4s infinite alternate}
+@keyframes pulse{from{opacity:.35}to{opacity:1}}
+#dial{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:-6px 0 0;background:none;cursor:pointer;touch-action:none}
+#dial::-webkit-slider-runnable-track{height:2px;background:var(--line)}#dial::-moz-range-track{height:2px;background:var(--line)}
+#dial::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:30px;margin-top:-14px;border-radius:3px;background:var(--red);border:0}
+#dial::-moz-range-thumb{width:22px;height:30px;border-radius:3px;background:var(--red);border:0}
+</style>
+<canvas id="view" aria-label="View into the scene. Drag or use the arrow keys to look around."></canvas>
+<div id="glints" aria-hidden="true"></div>
+<svg id="aim" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="3"/><circle id="ring" cx="26" cy="26" r="13" opacity=".35"/></svg>
+<div id="hud">
+<div id="top"><div><button id="bookBtn">Notebook <span id="count">0</span></button></div><div><button id="center">Recentre</button><button id="sound" aria-pressed="true">Sound on</button></div></div>
+<div id="say" role="status"><b id="sayT"></b><span id="sayB"></span><button id="act" class="go" hidden></button></div>
+<div id="tune"><label for="dial"><svg id="rose" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><g id="pips"></g><path id="needle" d="M22 7l5 15a5 5 0 1 1-10 0z"/></svg><span id="station">Now</span><span id="how"></span></label><div id="ticks"></div><input id="dial" type="range" min="-180" max="180" step="0.5" value="0"></div>
+
+<style>
+.sheet{position:fixed;inset:0;overflow-y:auto;padding:24px max(20px,calc(50% - 280px)) 40px;background:#08191cf2}
+#intro{display:flex;flex-direction:column;justify-content:flex-end;gap:14px;background:linear-gradient(#08191c00 0,#08191cd9 42%,#08191c 75%)}
+#intro h1{font-size:clamp(44px,13vw,68px)}#intro p{margin:0;max-width:34em}#intro .acts{display:flex;flex-wrap:wrap;gap:10px}
+#intro small,.sub{color:var(--dim);font-size:15px}
+#book h2{font-size:36px}#book h3{font-size:23px;margin:26px 0 6px}
+#book header{display:flex;justify-content:space-between;align-items:center}
+#notes p{margin:0 0 8px}#notes b{font-weight:700}
+#map{display:block;width:100%;max-width:440px;margin:18px auto 0;overflow:visible}#map text{fill:var(--ink);font-size:14px;text-anchor:middle}#map .nm{font:400 17px "IM Fell DW Pica",Georgia,serif}#map .dim{fill:var(--dim)}
+#map rect{fill:#17383c;stroke:var(--line)}#map path{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 4}#map .off rect{fill:none;stroke-dasharray:3 4}#map .off text{fill:var(--dim)}#map .new rect{fill:none;stroke:var(--red);stroke-width:2}#map .here rect{fill:var(--ink)}#map .here text{fill:var(--bg)}
+#places{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#places :disabled{opacity:.6;cursor:default}
+#end h2{font-size:40px;margin-top:8vh}
+</style>
+<section id="intro" class="sheet">
+<h1>Three knocks</h1>
+<p>The police are at your door. They say your fiancée is dead and that you killed her. You can’t remember last night.</p>
+<p>This instant is frozen. Look around. The notebook has hints, but only if you ask.</p>
+<div class="acts"><button id="goMotion" class="go">Look by moving the phone</button><button id="goDrag">Look by dragging</button></div>
+<small id="msg">Moving the phone needs a phone browser. It feels smoothest with screen rotation locked.</small>
+</section>
+<section id="book" class="sheet" hidden>
+<header><h2>Notebook</h2><button id="close">Close</button></header>
+<svg id="map" viewBox="0 0 340 380" role="img" aria-label="Map of memories"></svg>
+<div id="places"></div>
+<div id="notes"></div>
+<p></p><button id="hint">Give me a hint</button> <button id="easy" aria-pressed="false">Guidance off</button><p id="hintT"></p>
+</section>
+<section id="end" class="sheet" hidden>
+<h2>One breath</h2>
+<p>The instant moves, by one breath. The detective looks at the scarf and lowers his hand.</p>
+<p>“She was carried onto a boat,” I say. “The Kestrel.”</p>
+<p>“Then who was on board?” he says.</p>
+<p class="sub">The next memory, the marina, isn’t built yet. The hallway’s last view stays locked until the whole story is remembered.</p>
+<button id="endOk" class="go">Keep looking around</button>
+</section>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id), rad=Math.PI/180;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+
+/* ---------- Story data: edit scenes, clues, texts and links here ---------- */
+// Each scene is one place at four times. The direction means the same thing everywhere:
+// 0 now (upright), 1 that night (turned left), 2 before (turned right), 3 locked (upside down).
+const TIME=[
+ {ink:[.03,.085,.1],mid:[.2,.38,.4],lit:[.87,.94,.87]},
+ {ink:[.03,.045,.13],mid:[.17,.28,.56],lit:[.84,.91,1]},
+ {ink:[.13,.05,.03],mid:[.66,.32,.15],lit:[1,.88,.62]},
+ {ink:[.12,.03,.07],mid:[.58,.2,.3],lit:[1,.87,.82]}];
+const SCENES=[
+ {name:'The hallway',eye:[0,1.5,0],times:['Now','That night','Three weeks before','Some day'],
+  light:[[[.1,2.15,-.75],1.7,.24],[[.45,1.5,-1.0],1.0,.26],[[.1,2.15,-.6],1.9,.3],[[.2,1.9,-1.1],1.9,.34]]},
+ {name:'The dinner',eye:[0,1.22,0],times:['This morning','That night','A year before','After the glass'],
+  light:[[[.9,1.9,-2.3],1.5,.3],[[0,1.78,-1.05],1.8,.17],[[.7,2.0,-1.3],2.0,.36],[[-.6,1.9,-1.35],1.8,.2]]}];
+const W=SCENES.flatMap((s,i)=>TIME.map((t,j)=>({...t,name:s.times[j],lamp:s.light[j][0],pow:s.light[j][1],amb:s.light[j][2]})));
+const RING=[0,2,3,1];                // clockwise from upright, one time per quarter turn
+const wrap=d=>((d+180)%360+360)%360-180;
+
+/* THE MAP. A view is numbered scene*4+time, and every view starts locked except the first.
+   Rule: a link between scenes never changes how the phone is held, so it always joins two views of the same time.
+     0 hallway now    --the detective-->  2 hallway before        (turn right)
+     2 hallway before ==ringed date==>    6 dinner, a year before (stay right)
+     6 a year before  --the ring-->       4 dinner now            (turn upright)
+     4 dinner now     --the ring-->       5 dinner that night     (turn left)
+     5 that night     ==her other coat==> 1 hallway that night    (stay left)
+     Hearing about the coat also puts the aspirin in Ilona's pocket in 2. It can be seen there but not taken.
+     0 hallway now    ==aspirin==>        4 dinner now --> 7 after the glass (stay upright, then turn over)
+     7 after the glass --the Kestrel--> 0 the scarf under the table, shown to the detective (upright)
+     0 hallway now    ==the detective==>  the marina, not built   (stay upright)
+   What happened: the man in the scarf drugged the player and carried Ilona to the Kestrel, where someone else was waiting.
+   He took her keys, brought the player home, left her phone there and tore the page from the calendar, so that it would
+   look as if she came home and never left. In the hall the player fell against the table and pulled his scarf off.
+   In the morning the player went back to Skerry House to look for her, and was home again just before the knock.
+   Second rule: things can only be done in the hallway now. Everything else already happened, so reaching into it fails.
+   3, the hallway some day, is the ending. */
+const LINKS=[[2,6],[1,5],[0,4]];     // scene-to-scene links, drawn on the map once both ends are open
+const state={easy:false,notes:[],read:[],flags:{},views:{0:1},been:{0:1},scene:0};
+const F=()=>state.flags, open=w=>!!state.views[w], noted=k=>state.notes.includes(k);
+const unlock=w=>{if(!open(w)){state.views[w]=1;if(state.easy){chime(true);try{navigator.vibrate?.(40)}catch{}}}};
+// What leaks through while a view is locked: a title and a thought that points at the way in
+const LOCK=[null,
+ ()=>['A gap','This hallway, in the dark. Was I even here?'],
+ ()=>['An ordinary day','Morning light, somebody laughing. It slips away.'],
+ ()=>['Knocking','Three knocks, softer than the detective’s. I know that hand. I can’t answer it yet.'],
+ ()=>['The same table','Cold, and nobody there.'],
+ ()=>['That Friday','Two glasses, a candle. Then nothing.'],
+ ()=>['Somewhere with water','I don’t remember this yet.'],
+ ()=>noted('5:glass')?['My head','The floor. Someone’s shoes. It hurts too much to hold on to.']:['Nothing','There is something under here. I can’t reach it.']];
+
+// Clue: id, position, radius in metres, title, text (or a function), and optionally:
+//  act: a button; opens: a view it unlocks; seen: an effect; when: only there once this is true.
+const CAL=[-1.05,1.5,-1.15], C=(id,at,r,title,text,x={})=>({id,at,r,title,text,...x});
+// Reaching into a memory: the player learns by trying that nothing there can be taken
+const grasp=()=>F().need&&!F().aspirin&&{label:'Take the aspirin',run(){say('Nothing','My fingers close on air. This already happened.',3800)}};
+const knowsScarf=()=>noted('1:scarf')&&(noted('5:man')||noted('7:carry'));
+const link=(label,view,msg)=>()=>({label,run(){unlock(view);travel(view>>2,msg)}});
+const CLUES=[
+ [ // 0 Hallway, now
+  C('police',[0,1.35,-2.2],.42,'The detective',()=>F().told?'He has lowered his hand. He is listening.':F().scarf?'His hand is still in the air. Mine isn’t empty any more.':'He says Ilona’s name, then the word murder. Everything stops. I reach for last night and there is nothing there. I have to try to remember.',{opens:2,
+   act:()=>F().scarf&&!F().told&&{label:'Show him the scarf',run(){
+    if(!F().boat)return say('The detective','His eyes go to it and stay there. “Whose is it?” he says. I don’t know enough to answer.',5000);
+    F().told=true;$('end').hidden=false;$('endOk').focus()}}}),
+  C('scarf',[.72,.05,-.84],.24,'Under the table',()=>knowsScarf()?'His scarf. I pulled it off him when I fell.':'Something pale, kicked out of sight.',
+   {when:()=>!F().scarf,act:()=>knowsScarf()&&{label:'Pick up the scarf',run(){F().scarf=true;say('The scarf','Real wool, in my real hand.',3500)}}}),
+  C('calendar',CAL,.36,'The calendar',()=>open(6)?'The page is gone, but I know what it said now.':'This month has been torn away. I never tear them off early.'),
+  C('coat',[.95,1.25,-1.62],.3,'Her grey coat',()=>F().aspirin?'The pocket is empty now.':F().need?'Still on its hook. Something rattles in the pocket.':'Still on its hook. Did she go out in winter without it?',
+   {act:()=>F().need&&!F().aspirin&&{label:'Take the aspirin',run(){F().aspirin=true;unlock(7);travel(1,['The pain lets go','Our table again. For a moment the floor is where the ceiling was.'])}}}),
+  C('mirror',[1.05,1.55,-.35],.34,'The mirror',()=>'Dried blood at my temple. My memories are still in there somewhere. '+(mode==='motion'?'Roll the phone to reach them.':'Slide the dial to reach them.')),
+  C('keys',[.9,.88,-.55],.17,'The bowl','My keys are here, still cold from outside. Hers are gone.')],
+ [ // 1 Hallway, that night
+  C('coat',[.95,1.25,-1.62],.3,'Her other coat',()=>F().need?'The grey one. It never left this hook.':'She didn’t wear it that night.',{act:grasp}),
+  C('scarf',[-.25,.05,-1.5],.32,'A white scarf',()=>noted('5:man')||noted('7:carry')?'The man from the bar was in our house. My fingers remember the wool.':'Not mine. Not hers.'),
+  C('table',[.7,.42,-.3],.3,'The hall table','Pushed over. There is blood on the edge.'),
+  C('door',[.1,1.2,-2.4],.5,'The front door','Open to the street. The lock isn’t broken. Someone had a key.'),
+  C('calendar',CAL,.36,'The calendar','Half torn off. Whoever did this wanted that page gone, and was in a hurry.'),
+  C('phone',[.38,.03,-1.1],.2,'Her phone','Still lit. How did it get home without her?')],
+ [ // 2 Hallway, before
+  C('pocket',[.22,.95,-1.38],.15,'Her pocket','Aspirin, in the grey coat. I wonder if it is still in that pocket.',{when:()=>F().need,act:grasp,seen(){if(!F().pocket)rattle();F().pocket=true}}),
+  C('ilona',[.12,1.55,-1.6],.24,'Ilona','Late as usual, and laughing about it.'),
+  C('calendar',CAL,.36,'The calendar','One Friday is ringed in red. Dinner at Skerry House. That is where I asked her to marry me.',{act:link('Remember Skerry House',6,['Skerry House','A year before. Summer, and the ring in my pocket all day.'])}),
+  C('mirror',[1.05,1.55,-.35],.34,'The mirror','I look happy. I look like someone else.')],
+ [ C('her',[0,1.4,-1.75],.4,'Ilona','She has lost her keys again.')], // 3 Hallway, some day
+ [ // 4 Dinner, now
+  C('ring',[-.06,.79,-.86],.12,'Her ring','Left on the table. She never takes it off.',{opens:5}),
+  C('glass',[.24,.83,-.7],.12,'My glass','White grains, dried at the bottom. That isn’t sugar.'),
+  C('chair',[-.45,.3,-1.85],.32,'Her chair','On its side. I stood here this morning and asked if anyone had seen her.'),
+  C('window',[.85,1.5,-3.1],.6,'The jetty','Empty. The ropes are still wet.')],
+ [ // 5 Dinner, that night
+  C('ilona',[0,1.2,-1.72],.26,'Ilona',()=>noted('5:man')&&noted('5:glass')?'“You’ve gone white. You need an aspirin,” she says. “I have some, but it’s in my other coat.”':'She isn’t looking at me. She is looking at something behind me.',
+   {act:()=>noted('5:man')&&noted('5:glass')&&link('Picture the hallway',1,['Home, that night','I don’t remember coming home.'])(),seen(){if(noted('5:man')&&noted('5:glass'))F().need=true}}),
+  C('glass',[.24,.83,-.7],.12,'My glass','Full. I don’t remember ordering it. It tastes bitter.'),
+  C('man',[-.35,1.4,1.65],.4,'The man at the bar','A white scarf. He is watching our table and not hiding it.'),
+  C('window',[.85,1.5,-3.1],.6,'The jetty','A boat is tied up with its lights off.')],
+ [ // 6 Dinner, a year before
+  C('ring',[.02,.82,-.76],.13,'The ring','My grandmother’s. Ilona has never taken it off since.',{opens:4}),
+  C('ilona',[0,1.2,-1.72],.24,'Ilona','She said yes before I had finished asking.'),
+  C('window',[.85,1.5,-3.1],.6,'The jetty','Summer. We stayed until they put the chairs up.')],
+ [ // 7 Dinner, after the glass
+  C('carry',[-1.0,1.2,-2.2],.42,'The white scarf','He is carrying her out. Her hand is gripping his sleeve. She is alive.'),
+  C('glass',[.24,.8,-.7],.13,'My glass','Knocked over. So this is where I lost the night.'),
+  C('boat',[.95,1.4,-3.1],.42,'The boat','Lights on now, and a name on the stern: Kestrel. He is still in here. So who lit them?',{seen(){F().boat=true}})]];
+// Hints: [still relevant while, a nudge, the plain answer]. The first relevant one is used, and only when asked for.
+const HINTS=[
+ [()=>!state.been[2],'I should take a look at myself.','Look at the detective, then in the mirror on the right-hand wall. Then turn the phone to the right.'],
+ [()=>!open(6),'Mornings used to be ordinary here.','Turn right in the hallway and look at the calendar.'],
+ [()=>!open(4),'What did I carry in my pocket all day?','A year before, look at the ring. Then hold the phone upright.'],
+ [()=>!open(5),'She never takes it off.','Look at the ring on the table now. Then turn the phone to the left.'],
+ [()=>!F().need,'I am not well, and she is not calm. Why?','That night, look at your glass, then at the man at the bar behind you, then at Ilona again.'],
+ [()=>!F().pocket&&!F().aspirin,'When did she last wear the other coat?','In the hallway, turn right to three weeks before. Look at Ilona’s pocket.'],
+ [()=>!F().aspirin,'I can’t take anything out of a memory. Where am I really?','In the hallway, hold the phone upright and look at the grey coat.'],
+ [()=>!F().boat,'There is one way I haven’t held this night.','At the dinner, turn the phone upside down and look out of the window.'],
+ [()=>!noted('1:scarf'),'He was in my house that night.','In the hallway, turn left and look at the floor by the door.'],
+ [()=>!F().scarf,'He went home without something. Where is it now?','Hold the phone upright in the hallway and look at the floor by the table. It helps to have seen the man who wore it.'],
+ [()=>!F().told,'Who needs to see what I found?','Show the scarf to the detective.'],
+ [()=>true,'That is as far as this prototype goes.','That is as far as this prototype goes.']];
+
+/* ---------- Geometry: primitives baked into one vertex list per world ---------- */
+// Vertex: position 3, normal 3, face uv + size 4 (used for engraved edges), albedo 1, kind 1.
+// Kinds: 0 plain, 1 wall planks, 2 floor planks, 3 glowing, 4 red accent.
+let V;
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], sub=(a,b)=>a.map((x,i)=>x-b[i]),
+ norm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)}, dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const NOEDGE=[9,9,18,18];
+const put=(p,n,e,c,k)=>V.push(...p,...n,...e,c,k);
+function box(x,y,z,w,h,d,c=.5,k=0,ry=0,rz=0){
+ const cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz), s=[w,h,d];
+ const rot=p=>{const a=p[0]*cz-p[1]*sz,b=p[0]*sz+p[1]*cz;return[a*cy+p[2]*sy,b,-a*sy+p[2]*cy]};
+ for(let ax=0;ax<3;ax++)for(const sg of[-1,1]){
+  const u=(ax+1)%3,v=(ax+2)%3,n=[0,0,0];n[ax]=sg;
+  const q=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]];
+  for(const[a,b]of q){const p=[0,0,0];p[ax]=sg*s[ax]/2;p[u]=(a-.5)*s[u];p[v]=(b-.5)*s[v];const r=rot(p);put([r[0]+x,r[1]+y,r[2]+z],rot(n),[a*s[u],b*s[v],s[u],s[v]],c,k)}}
+}
+// Tapered round limb from p to q; used for bodies, cups, rings, clock hands.
+function limb(p,q,r1,r2,c=.5,k=0,N=12){
+ const d=norm(sub(q,p)),a=norm(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),b=cross(d,a);
+ for(let i=0;i<N;i++){const f=j=>{const t=j/N*6.28318;return a.map((x,m)=>x*Math.cos(t)+b[m]*Math.sin(t))},n0=f(i),n1=f(i+1);
+  const P=(o,n,r)=>o.map((x,m)=>x+n[m]*r),A=P(p,n0,r1),B=P(p,n1,r1),C=P(q,n1,r2),D=P(q,n0,r2);
+  for(const[v,n]of[[A,n0],[B,n1],[C,n1],[A,n0],[C,n1],[D,n0]])put(v,n,NOEDGE,c,k);
+  for(const v of[p,A,B])put(v,d.map(x=>-x),NOEDGE,c,k);for(const v of[q,C,D])put(v,d,NOEDGE,c,k)}
+}
+function ball(x,y,z,rx,ry=rx,rz=rx,c=.5,k=0){
+ const N=14,M=9,P=(i,j)=>{const t=i/N*6.28318,f=j/M*3.14159;return[Math.sin(f)*Math.cos(t),Math.cos(f),Math.sin(f)*Math.sin(t)]};
+ for(let i=0;i<N;i++)for(let j=0;j<M;j++)for(const[a,b]of[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){const n=P(i+a,j+b);put([x+n[0]*rx,y+n[1]*ry,z+n[2]*rz],norm([n[0]/rx,n[1]/ry,n[2]/rz]),NOEDGE,c,k)}
+}
+const arm=(a,b,c,col)=>{limb(a,b,.065,.055,col);ball(...b,.055,.055,.055,col);limb(b,c,.055,.042,col);ball(...c,.05,.05,.05,.95)};
+// Shadow boxes [centre, half size]: a handful is enough for long lamplight shadows.
+let S;
+const shade=(x,y,z,w,h,d)=>S.push([x,y,z,w/2,h/2,d/2]);
+
+// A person. x,z: feet. ry: facing (0 looks towards the player from the front). Their left hand is local +x.
+// Arms are [elbow, hand] in local coordinates at standing height.
+function fig(x,z,ry,o){
+ const c=Math.cos(ry),s=Math.sin(ry),dy=o.sit?-.42:0,T=(a,b,d)=>[x+a*c+d*s,b,z-a*s+d*c],U=(a,b,d)=>T(a,b+dy,d),col=o.coat;
+ for(const g of[-.1,.1]){if(o.sit){limb(T(g,.53,0),T(g,.52,.4),.09,.075,o.leg??.2);limb(T(g,.52,.4),T(g,.06,.42),.07,.05,o.leg??.2)}else limb(T(g,.06,0),T(g,.9,0),.06,.09,o.leg??.2);ball(...T(g,.05,o.sit?.47:.05),.055,.05,.08,.1)}
+ if(!o.sit)limb(U(0,o.hem??.75,0),U(0,1.02,0),o.flare??.2,.16,col);
+ limb(U(0,.94,0),U(0,1.4,0),.155,.17,col);limb(U(-.15,1.4,0),U(.15,1.4,0),.085,.085,col);ball(...U(-.16,1.4,0),.085,.085,.085,col);ball(...U(.16,1.4,0),.085,.085,.085,col);
+ limb(U(0,1.4,0),U(0,1.56,.01),.055,.05,.9);ball(...U(0,1.66,.02),.095,.125,.1,.95);ball(...U(0,1.64,.12),.016,.022,.018,.9);
+ for(const g of[-.037,.037])ball(...U(g,1.68,.112),.011,.014,.011,.03);
+ for(const g of[-1,1])limb(U(0,1.6-(o.smile?.008:0),.114),U(g*(o.smile?.036:.025),1.6+(o.smile?.01:0),.108),.006,.005,.2); // mouth
+ ball(...U(0,1.7,-.025),.108,.115,.105,o.hair);ball(...U(0,1.76,.03),.095,.045,.085,o.hair);
+ if(o.long)limb(U(0,1.7,-.05),U(0,1.36,-.08),.1,.12,o.hair);
+ if(o.scarf){limb(U(0,1.43,.01),U(0,1.53,.01),.115,.085,1);limb(U(.06,1.45,.12),U(.09,1.08,.17),.04,.05,1)}
+ if(o.cap){limb(U(0,1.76,.02),U(0,1.85,.02),.105,.13,.12);limb(U(0,1.755,.05),U(0,1.775,.05),.14,.14,.05)}
+ for(const[g,A]of[[-1,o.right],[1,o.left]])if(A)arm(U(g*.2,1.38,0),U(...A[0]),U(...A[1]),col);
+ return U;
+}
+const DOWN=g=>[[g*.25,1.12,-.02],[g*.24,.88,.06]];
+// A strip of cloth lying on the floor along a path of [x,z] points, with folds, stripes and a fringe
+function cloth(path,w,c=1){
+ const N=44,at=t=>{const k=Math.min(path.length-1.001,t*(path.length-1)),i=Math.floor(k),f=k-i,g=j=>path[Math.max(0,Math.min(path.length-1,j))];
+  return[0,1].map(m=>{const[a,b,d,e]=[g(i-1)[m],g(i)[m],g(i+1)[m],g(i+2)[m]];return .5*(2*b+(d-a)*f+(2*a-5*b+4*d-e)*f*f+(3*b-a-3*d+e)*f*f*f)})};
+ const P=(t,u)=>{const p=at(t),q=at(Math.min(1,t+.01)),o=at(Math.max(0,t-.01)),dx=q[0]-o[0],dz=q[1]-o[1],l=Math.hypot(dx,dz)||1,W=w*(.8+.2*Math.sin(t*17));
+  return[p[0]-dz/l*u*W,.02+.022*(1+Math.sin(u*7+t*21))+.018*(1+Math.sin(t*33)),p[1]+dx/l*u*W]};
+ const M=8;for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=P(i/N,j/M-.5),b=P((i+1)/N,j/M-.5),d=P((i+1)/N,(j+1)/M-.5),e=P(i/N,(j+1)/M-.5);
+  let n=norm(cross(sub(e,a),sub(b,a)));if(n[1]<0)n=n.map(x=>-x);const col=(i>3&&i<6)||(i>N-7&&i<N-4)?.35:c;for(const v of[a,b,d,a,d,e])put(v,n,NOEDGE,col,0)}
+ for(const t of[0,1])for(let j=0;j<=8;j++){const a=P(t,j/8-.5),b=P(t?.96:.04,j/8-.5);limb(a,[a[0]+(a[0]-b[0])*1.1,.012,a[2]+(a[2]-b[2])*1.1],.004,.003,c)}
+}
+const glass=(x,z,full)=>{const y=.77;limb([x,y,z],[x,y+.006,z],.035,.035,.8);limb([x,y,z],[x,y+.07,z],.005,.005,.8);limb([x,y+.07,z],[x,y+.17,z],.018,.04,.85);if(full)limb([x,y+.171,z],[x,y+.172,z],.034,.034,1,4)};
+const chair=(x,z,ry)=>{const c=Math.cos(ry),s=Math.sin(ry),b=(a,y,d,w,h,e,k)=>box(x+a*c+d*s,y,z-a*s+d*c,w,h,e,k,0,ry);b(0,.46,0,.42,.05,.42,.5);for(const g of[-.18,.18]){b(g,.22,.18,.04,.44,.04,.4);b(g,.48,-.19,.04,.95,.04,.4)}b(0,.86,-.19,.4,.12,.03,.5);b(0,.66,-.19,.4,.05,.03,.5)};
+
+// Extra meshes: 8 = view 2 with the aspirin showing, 9 = view 0 without the scarf, 10 = view 0 with the detective's hand lowered
+const VARIANT={8:2,9:0,10:0};
+const meshFor=i=>{const f=state.flags;return i===2&&f.need?8:i===0&&f.told?10:i===0&&f.scarf?9:i};
+function hallway(t,v){
+ const pills=v===8;
+ // Narrow hall, front door straight ahead
+ box(0,-.05,.1,2.3,.1,5.1,.5,2);box(0,2.5,.1,2.3,.1,5.1,.6);for(const g of[-1,1]){box(g*1.15,1.22,.1,.1,2.5,5.1,.62);box(g*1.09,.5,.1,.02,1,5.1,.42);box(g*1.08,1.01,.1,.04,.05,5.1,.7);box(g*1.085,.07,.1,.03,.14,5.1,.7)}
+ for(const g of[-1,1])box(g*.83,1.22,-2.45,.66,2.5,.1,.62);box(0,2.3,-2.45,1,.4,.1,.62);for(const g of[-1,1])box(g*.53,1.05,-2.39,.08,2.1,.06,.8);box(0,2.12,-2.39,1.14,.08,.06,.8);
+ box(0,1.22,2.6,2.3,2.5,.1,.55);box(0,1.0,2.54,.9,2,.03,.35);box(0,.005,-1,.75,.01,1.9,.3);for(const g of[-.33,.33])box(g,.011,-1,.03,.004,1.86,.75);
+ ball(.1,2.42,-.75,.16,.09,.16,t===1?.4:1,t===1?0:3);
+ // Street outside
+ if(t!==2){box(0,-.1,-3.7,5,.1,2.4,.35);box(0,1.6,-4.9,7,3.6,.05,[.3,.07,0,.95][t],3);
+  if(t===0){box(.1,.62,-4.4,1.9,.45,.5,.25);box(.15,.98,-4.4,1.1,.32,.45,.5);box(-.05,1.18,-4.4,.22,.09,.2,1,4);box(.28,1.18,-4.4,.22,.09,.2,1,3)}
+  if(t===1){for(const g of[-.3,.36])box(g,1.7,-4.86,.13,.2,.01,.9,3);limb([-.05,0,-4],[-.05,2.2,-4],.025,.02,.1)}
+  if(t===3){ball(.3,1.9,-4.8,.2,.2,.02,1,3);for(const[a,h]of[[-.7,1.1],[-.2,.8],[.7,1]])box(a,h/2,-4.8,.5,h,.03,.35,3)}}
+ // Door leaf: open against the left, ajar that night, shut before
+ const leaf=(x,z,ry)=>{box(x,1.03,z,.92,2.03,.05,.45,0,ry);const c=Math.cos(ry),s=Math.sin(ry);for(const g of[-1,1])for(const y of[.55,1.45])box(x+g*.21*c+.03*s,y,z-g*.21*s+.03*c,.3,.68,.02,.55,0,ry);ball(x+.38*c+.06*s,1.02,z-.38*s+.06*c,.03,.03,.03,1)};
+ if(t===2)leaf(0,-2.41,0);else if(t===1)leaf(-.35,-2.0,-1.15);else leaf(-.5,-1.93,-1.5);
+ // Calendar on the left wall. Columns run towards -z, which is left to right for the player.
+ const[X,Y,Z]=[-1.075,1.5,-1.15];
+ box(X-.005,Y,Z,.02,.74,.54,.3);box(X+.01,Y+.29,Z,.02,.14,.5,.9);for(let i=0;i<6;i++)box(X+.022,Y+.29+(i%2)*.012,Z+.17-i*.066,.004,.045,.03,.15);for(const g of[-.12,.12])limb([X+.02,Y+.36,Z+g],[X+.02,Y+.4,Z+g],.008,.008,.9);
+ const page=(ry,dy)=>{box(X+.01,Y-.07+dy,Z,.012,.54,.5,1,0,0)};
+ if(t===0)for(let i=0;i<8;i++)box(X+.01,Y+.2-(i*5%3)*.012,Z+.22-i*.063,.008,.06,.07,1,0,0,0);
+ if(t===1){for(let i=0;i<5;i++)box(X+.01,Y+.19-(i*5%3)*.012,Z+.22-i*.063,.008,.07,.07,1);box(X+.07,Y-.08,Z-.12,.012,.5,.3,1,0,0,.22);for(let r=0;r<4;r++)for(let k=0;k<3;k++)box(X+.085+(r-1.5)*.022,Y+.04-r*.09,Z-.05-k*.07,.006,.03,.03,.3,0,0,.22)}
+ if(t>1){page(0,0);for(let r=0;r<5;r++)for(let k=0;k<7;k++)if(!(r===0&&k<2)&&!(r===4&&k>4))box(X+.019,Y+.13-r*.095,Z+.2-k*.066,.004,.035,.026,.2);
+  if(t===2)for(let i=0;i<18;i++){const a=i/18*6.283;box(X+.022,Y+.035+Math.sin(a)*.047,Z-.064+Math.cos(a)*.04,.006,.019,.019,1,4)}}
+ // Coat hooks on the right wall: mine, then hers
+ box(1.08,1.72,-1.5,.04,.09,.75,.45);for(const z of[-1.24,-1.62])limb([1.06,1.72,z],[.98,1.74,z],.014,.02,.8);
+ const coat=(z,c)=>{limb([1.0,1.68,z],[1.0,1.5,z],.05,.13,c);limb([1.0,1.5,z],[.99,.72,z],.13,.18,c);limb([.97,1.5,z+.13],[.95,.95,z+.17],.055,.05,c);limb([.97,1.5,z-.13],[.95,.95,z-.17],.055,.05,c);box(.835,1.02,z+.05,.02,.02,.12,.1)};
+ coat(-1.22,.18);if(t!==2&&t!==3)coat(-1.66,.88);
+ // Mirror and table on the right
+ box(1.085,1.55,-.35,.03,.78,.56,.75);box(1.07,1.55,-.35,.02,.68,.46,.8,3);for(const[y,a]of[[1.7,.5],[1.5,-.3]])box(1.058,y,-.38,.003,.3,.02,1,3);
+ if(t===0){ball(1.055,1.52,-.35,.004,.13,.1,.3,3);limb([1.055,1.4,-.35],[1.055,1.26,-.35],.05,.16,.2,3);ball(1.05,1.57,-.42,.004,.035,.018,1,4)}
+ if(t===1){box(.72,.2,-.45,.36,.38,.05,.5);box(.72,.4,-.2,.05,.34,.6,.55,0,0,.2);shade(.72,.3,-.3,.36,.4,.5);ball(.69,.57,-.3,.035,.018,.07,1,4);ball(.68,.5,-.27,.012,.05,.014,1,4)}
+ else{box(.92,.81,-.4,.3,.04,.8,.55);for(const z of[-.76,-.04])for(const x of[.8,1.04])box(x,.4,z,.035,.8,.035,.45);box(.92,.72,-.4,.26,.12,.74,.45);shade(.92,.8,-.4,.3,.05,.8);
+  limb([.9,.83,-.55],[.9,.89,-.55],.05,.1,.95);limb([.9,.892,-.55],[.9,.893,-.55],.085,.085,.25);if(t===0){box(.88,.9,-.53,.06,.01,.02,1,0,.6);ball(.92,.9,-.58,.02,.008,.02,1)}
+  if(t>1){limb([.95,.83,-.15],[.95,1.03,-.15],.045,.035,.9);for(const[a,b]of[[-.05,.05],[.03,-.06],[.0,.09],[-.03,-.02]]){limb([.95,1.02,-.15],[.93+a,1.25,-.15+b],.005,.005,.3);ball(.93+a,1.27,-.15+b,.04,.035,.04,1,4)}}}
+ // Who and what is there
+ if(t===0){fig(0,-2.15,0,{coat:.32,hem:.35,flare:.24,hair:.15,right:v===10?DOWN(-1):[[-.3,1.2,.14],[-.17,1.42,.36]],left:[[.26,1.14,.08],[.12,1.18,.3]]});
+  if(v!==9&&v!==10)cloth([[1.0,-.45],[.84,-.72],[.66,-.72],[.56,-.95],[.36,-.92]],.16); // scarf under the table
+  box(.1,1.2,-1.83,.09,.11,.015,1,3);box(.1,1.2,-1.82,.035,.045,.01,1,4);
+  fig(.36,-3.0,-.2,{coat:.14,hair:.1,cap:1,left:DOWN(1),right:DOWN(-1)});shade(0,.95,-2.15,.36,1.5,.26)}
+ if(t===1){cloth([[-.62,-1.5],[-.4,-1.38],[-.22,-1.62],[-.02,-1.42],[.1,-1.55]],.17);
+  box(.38,.025,-1.1,.09,.018,.18,.1,0,.5);box(.38,.036,-1.1,.075,.004,.155,1,3,.5)}
+ if(t===2){fig(.12,-1.62,.05,{smile:1,coat:.88,hem:.4,flare:.27,hair:.22,long:1,leg:.3,left:[[.3,1.16,-.02],[.2,.98,.19]],right:[[-.32,1.2,.05],[-.3,1.45,.16]]});box(.21,.88,-1.375,.17,.14,.025,.62);box(.21,.955,-1.375,.18,.02,.035,.2);if(pills){box(.2,1.0,-1.385,.1,.09,.03,1,3);box(.2,1.0,-1.367,.016,.055,.004,1,4);box(.2,1.0,-1.367,.055,.016,.004,1,4);}shade(.12,.9,-1.62,.4,1.5,.35)}
+ if(t===3){fig(0,-1.8,0,{smile:1,coat:.95,hem:.42,flare:.26,hair:.22,long:1,leg:.3,left:DOWN(1),right:[[-.3,1.18,.12],[-.2,1.4,.3]]});shade(0,.9,-1.8,.4,1.5,.35)}
+}
+
+function dinner(t){
+ box(0,-.05,-.3,5,.1,6,.45,2);box(0,2.65,-.3,5,.1,6,.4,2);for(const z of[-2.2,-1.1,.2,1.4])box(0,2.54,z,5,.14,.12,.3);
+ for(const g of[-1,1])box(g*2.45,1.3,-.3,.1,2.7,6,.5,1);box(0,1.3,-3.3,5,2.7,.1,.5,1);box(0,1.3,2.7,5,2.7,.1,.45,1);
+ // Window over the water
+ const sky=[.45,.1,.95,.12][t],sea=[.28,.2,.72,.24][t],w=t===1||t===3;
+ box(.85,1.75,-3.24,2.3,.9,.02,sky,3);box(.85,1.05,-3.24,2.3,.5,.02,sea,3);for(let i=0;i<9;i++)box(.0+(i*37%20)/11,.86+i*.045,-3.225,.28-i*.015,.008,.004,w?.55:1,3);
+ if(w)ball(1.6,2.0,-3.22,.07,.07,.004,1,3);if(t===2)ball(.3,1.75,-3.22,.13,.13,.004,1,3);
+ box(.35,1.14,-3.21,1.2,.035,.01,.08,3);for(const x of[-.1,.3,.75])box(x,1.04,-3.21,.03,.24,.01,.08,3); // jetty
+ if(w){const on=t===3;box(1.25,1.24,-3.2,.72,.13,.01,on?.35:.03,3);box(1.62,1.29,-3.2,.16,.09,.01,on?.35:.03,3,0,.5);box(1.15,1.37,-3.2,.34,.15,.01,on?.3:.03,3);for(const x of[1.06,1.22])box(x,1.38,-3.195,.08,.06,.01,on?1:.12,3);box(1.38,1.55,-3.2,.015,.4,.01,.03,3);if(on){box(1.05,1.245,-3.19,.2,.03,.005,1,3);ball(1.38,1.77,-3.19,.025,.025,.004,1,4)}}
+ for(const x of[-.32,.45,1.25,2.02])box(x,1.5,-3.18,.05,1.45,.06,.7);for(const y of[.8,1.7,2.2])box(.85,y,-3.18,2.4,.06,.07,.7);box(.85,.76,-3.12,2.5,.04,.2,.75);
+ // Terrace door
+ const open=t===3;box(-1.55,1.05,-3.24,.9,2.1,.03,open?.16:.3,open?3:0);for(const g of[-.48,.48])box(-1.55+g,1.05,-3.2,.07,2.15,.08,.7);box(-1.55,2.14,-3.2,1.03,.07,.08,.7);
+ if(open)box(-2.05,1.05,-2.8,.05,2.05,.86,.45);else{box(-1.55,1.5,-3.215,.66,.9,.02,sky,3);box(-1.55,1.5,-3.2,.03,.9,.02,.7);ball(-1.2,1,-3.17,.035,.035,.035,1)}
+ // Pendant lamp
+ limb([0,2.6,-1.05],[0,2.1,-1.05],.007,.007,.5);limb([0,2.1,-1.05],[0,1.93,-1.05],.04,.2,.35,0,18);ball(0,1.92,-1.05,.055,.055,.055,t?1:.5,t?3:0);
+ // Our table: cloth, two places
+ limb([0,.75,-.98],[0,.77,-.98],.52,.52,.95,0,32);limb([0,.5,-.98],[0,.755,-.98],.57,.52,.85,0,32);limb([0,0,-.98],[0,.5,-.98],.05,.05,.3);limb([0,0,-.98],[0,.03,-.98],.25,.22,.3);shade(0,.68,-.98,.92,.1,.92);
+ const plate=(x,z)=>{limb([x,.772,z],[x,.782,z],.1,.13,1,0,22);limb([x,.783,z],[x,.784,z],.085,.085,.7,0,22)};plate(-.08,-.66);plate(0,-1.32);
+ for(const[z,g]of[[-.66,1],[-1.32,-1]]){box(-.26*g-.02,.775,z,.012,.006,.16,.3);box(.12*g,.775,z,.012,.006,.16,.3)}
+ limb([-.2,.77,-.98],[-.2,.84,-.98],.045,.02,.5);limb([-.2,.84,-.98],[-.2,.98-(t?0:.09),-.98],.014,.014,1);if(t)limb([-.2,.99,-.98],[-.2,1.05,-.98],.013,0,1,3);
+ if(t===3){limb([.17,.8,-.72],[.27,.81,-.68],.02,.042,.85);limb([.08,.775,-.74],[.17,.795,-.72],.005,.005,.85);limb([.32,.771,-.66],[.32,.773,-.66],.09,.09,1,4,16);limb([.39,.771,-.75],[.39,.773,-.75],.045,.045,1,4,12)}
+ else{glass(.24,-.7,t>0);if(t===0){for(let i=0;i<14;i++){const a=i*.4488;ball(-.06+Math.cos(a)*.026,.778,-.86+Math.sin(a)*.026,.006,.006,.006,1,3)}ball(-.06,.787,-.832,.011,.011,.011,1,4);limb([.24,.845,-.7],[.24,.852,-.7],.021,.022,1,3)}}
+ glass(-.24,-1.22,t>0);
+ if(t===0){chair(1.75,-1.9,.4);box(1.72,.98,-1.9,.42,.05,.42,.5,0,.4);for(const g of[-.17,.17])box(1.72+g,1.2,-1.88,.04,.42,.04,.4,0,.4); // stacked chairs
+  box(-.45,.22,-1.85,.05,.42,.42,.5);for(const z of[-2.03,-1.67])for(const y of[.05,.4])box(-.24,y,z,.4,.04,.04,.4);for(const z of[-2.03,-1.67])box(-.7,.05,z,.5,.04,.04,.4);box(-.88,.05,-1.85,.12,.03,.36,.5);shade(-.45,.25,-1.85,.1,.45,.42)}
+ else chair(t===3?.35:0,t===3?-1.95:-1.82,t===3?.6:0);
+ // Bar behind the player
+ box(0,.52,2.1,3.6,1.04,.4,.4);box(0,1.07,2.08,3.7,.06,.5,.65);for(let i=0;i<6;i++)box(-1.5+i*.6,.52,1.89,.5,.8,.02,.5);
+ for(const y of[1.45,1.9]){box(0,y,2.58,3.2,.04,.2,.6);for(let i=0;i<15;i++){const h=.16+(i*7%5)*.025,x=-1.45+i*.2;limb([x,y+.02,2.56],[x,y+.02+h,2.56],.035,.03,.2+(i*3%5)*.16);limb([x,y+.02+h,2.56],[x,y+.1+h,2.56],.012,.012,.6)}}
+ for(const x of[-1.2,1.1]){limb([x,0,1.55],[x,.7,1.55],.03,.03,.4);limb([x,.7,1.55],[x,.75,1.55],.17,.17,.55)}
+ // People
+ const sit={sit:1,coat:.8,hair:.22,long:1,leg:.35};
+ if(t===1)fig(0,-1.78,0,{...sit,left:[[.28,1.2,.16],[.16,1.24,.4]],right:[[-.28,1.2,.16],[-.14,1.24,.42]]});
+ if(t===2){fig(0,-1.78,0,{...sit,smile:1,coat:.95,left:[[.3,1.16,.18],[.1,1.5,.16]],right:[[-.28,1.18,.16],[-.1,1.24,.42]]});box(.02,.79,-.76,.075,.035,.075,.2);box(.02,.83,-.805,.075,.06,.02,.2);for(let i=0;i<10;i++){const a=i*.628;ball(.02+Math.cos(a)*.018,.83+Math.sin(a)*.018,-.76,.006,.006,.006,1,3)}ball(.02,.856,-.76,.01,.01,.01,1,4)}
+ if(t===1||t===2)shade(0,.8,-1.8,.38,.7,.26);
+ if(t===1){fig(-.35,1.62,3.1,{coat:.2,hem:.3,flare:.24,hair:.75,scarf:1,left:[[.3,1.16,.0],[.32,1.08,-.2]],right:[[-.28,1.16,.1],[-.1,1.12,.3]]});limb([-.25,1.09,1.32],[-.25,1.2,1.32],.03,.035,.9)}
+ if(t===3){ // Seen from behind: he carries her towards the open door
+  const U=fig(-1.0,-2.3,2.75,{coat:.2,hem:.3,flare:.24,hair:.75,scarf:1,left:[[.3,1.12,.12],[.3,1.08,.38]],right:[[-.3,1.12,.12],[-.3,1.08,.38]]});
+  limb(U(-.42,1.22,.34),U(.12,1.12,.36),.14,.15,.9);limb(U(.12,1.12,.36),U(.5,1.22,.34),.1,.08,.9);limb(U(.5,1.22,.34),U(.66,.82,.32),.06,.045,.9);ball(...U(.67,.78,.32),.05,.05,.08,.1);
+  ball(...U(-.6,1.26,.32),.11,.1,.1,.95);ball(...U(-.63,1.23,.3),.115,.11,.11,.22);limb(U(-.66,1.22,.28),U(-.72,.88,.26),.09,.05,.22);arm(U(-.36,1.25,.26),U(-.34,1.42,.05),U(-.22,1.2,-.1),.9);shade(-1,1,-2.3,.4,1.6,.35)}
+}
+function build(w){V=[];S=[];w in VARIANT?hallway(VARIANT[w],w):(w<4?hallway:dinner)(w%4);return{v:new Float32Array(V),s:S}}
+
+/* ---------- Renderer: plain WebGL2, no libraries ---------- */
+const cv=$('view'), gl=cv.getContext('webgl2',{antialias:true});
+if(!gl)$('msg').textContent='This browser cannot draw the scene, because it has no WebGL 2.';
+const MAXS=12;
+const VS=`#version 300 es
+layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec4 e;layout(location=3)in vec2 m;
+uniform mat4 M;out vec3 P,N;out vec4 E;flat out vec2 K;void main(){P=p;N=n;E=e;K=m;gl_Position=M*vec4(p,1.);}`;
+const FS=`#version 300 es
+precision highp float;in vec3 P,N;in vec4 E;flat in vec2 K;out vec4 o;
+uniform vec3 ink,mid,lit,lamp;uniform float fog,pow_,amb,mixv,snow,time,px;uniform int second,ns;uniform vec3 sc[${MAXS}],sh[${MAXS}];
+float hash(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
+// Ray from surface to lamp against each shadow box
+float seen(vec3 a,vec3 d){for(int i=0;i<ns;i++){vec3 r=1./d,t=(sc[i]-a)*r,k=abs(r)*sh[i],A=t-k,B=t+k;float n=max(max(A.x,A.y),A.z),f=min(min(B.x,B.y),B.z);if(n<f&&f>.02&&n<.97&&n>.0)return .0;}return 1.;}
+void main(){
+ vec2 cell=floor(gl_FragCoord.xy/(px*3.));float h=hash(cell+floor(time*(fog>.4?4.:14.))*.37);
+ // Dissolve between worlds: each pass keeps its own share of the cells
+ float g=hash(cell);if(second==1?g>=mixv:g<mixv)discard;
+ vec3 n=normalize(N),d=lamp-P;float r=length(d);
+ float dif=max(dot(n,d/r),0.);if(dif>0.)dif*=seen(P+n*.012,d-n*.012);
+ float a=K.x;
+ if(K.y==1.)a*=.86+.2*hash(vec2(floor(P.y/.24),7.))-.35*smoothstep(.012,.0,abs(fract(P.y/.24)-.5)*.24);
+ if(K.y==2.)a*=.82+.28*hash(vec2(floor(P.x/.2),3.))-.35*smoothstep(.01,.0,abs(fract(P.x/.2)-.5)*.2);
+ float l=a*(amb*(.75+.25*n.y+.2*n.x)+dif*pow_/(.45+r*r*.62));l=1.-exp(-l*1.9);
+ // Engraved look: bright rims on edges, diagonal hatching in the half-shadows
+ vec2 q=min(E.xy,E.zw-E.xy);float w=length(fwidth(P))*.9;l+=.16*(1.-smoothstep(w*.5,w*1.6,min(q.x,q.y)));
+ float ha=abs(fract((gl_FragCoord.x+gl_FragCoord.y)/(px*4.5))-.5)*2.;l+=(ha-.5)*.2*smoothstep(.02,.2,l)*(1.-smoothstep(.45,.8,l));
+ if(K.y==3.)l=a;
+ vec3 c=mix(mix(ink,mid,smoothstep(.0,.5,l)),lit,smoothstep(.42,1.,l));
+ if(K.y==4.)c=mix(vec3(.4,.05,.03),vec3(1.,.36,.18),smoothstep(.1,.8,l));
+ if(snow>.001)c=mix(c,mix(ink,lit,h*mix(.6,.2,fog)),step(hash(cell*1.7+floor(time*(fog>.4?3.:17.))),snow));
+ o=vec4(c,1.);}`;
+let U={},meshes=[];
+function initGL(){
+ const pr=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(x));gl.attachShader(pr,x)}
+ gl.linkProgram(pr);gl.useProgram(pr);U=new Proxy({},{get:(t,k)=>t[k]??=gl.getUniformLocation(pr,k)});
+ meshes=[...W,0,0,0].map((_,i)=>{const b=build(i),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,b.v,gl.STATIC_DRAW);
+  let off=0;[3,3,4,2].forEach((n,a)=>{gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,48,off);off+=n*4});
+  return{vao,n:b.v.length/12,s:b.s.slice(0,MAXS)}});
+ gl.enable(gl.DEPTH_TEST);
+}
+if(gl){initGL();cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',initGL)}
+
+/* ---------- Looking around ---------- */
+let yaw=0,pitch=-.06,yawOff=0,mode='idle',ori=null,dialV=0,cam;
+// Camera axes from the drag angles
+function dragCam(){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),f=[sy*cp,sp,-cy*cp],r=[cy,0,sy];return{r,u:cross(r,f),f}}
+// Camera axes from device orientation (W3C Z-X'-Y'' angles, earth z up), turned into y-up space
+function motionCam(){
+ const a=ori.alpha*rad,b=ori.beta*rad,g=ori.gamma*rad,cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+ const X=[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG],Y=[-cB*sA,cA*cB,sB],Z=[cG*sA*sB+cA*sG,sA*sG-cA*cG*sB,cB*cG];
+ const c=Math.cos(yawOff),s=Math.sin(yawOff),conv=v=>{const x=v[0],z=-v[1];return[x*c-z*s,v[2],x*s+z*c]};
+ const dx=conv(X),dy=conv(Y),f=conv(Z).map(x=>-x);
+ // Undo screen auto-rotation for drawing. The dial uses the bare device axes, so it does not jump.
+ const o=(screen.orientation?.angle??window.orientation??0)*rad,co=Math.cos(o),so=Math.sin(o);
+ return{f,r:dx.map((x,i)=>x*co-dy[i]*so),u:dy.map((x,i)=>x*co+dx[i]*so),roll:Math.atan2(-dx[1],dy[1])/rad};
+}
+let seenMotion=false;
+const onOri=e=>{if(e.alpha==null||e.beta==null)return;ori=e;if(!seenMotion){seenMotion=true;recentre()}};
+function recentre(){
+ if(mode==='motion'&&ori){yawOff=0;const f=motionCam().f;yawOff=-Math.atan2(f[0],-f[2])}else{yaw=0;pitch=-.06}
+}
+let grab=null;
+cv.addEventListener('pointerdown',e=>{grab=[e.clientX,e.clientY];try{cv.setPointerCapture(e.pointerId)}catch{}});
+cv.addEventListener('pointermove',e=>{if(!grab)return;const k=1.3/innerHeight*1.2,X=(e.clientX-grab[0])*k,Y=(e.clientY-grab[1])*k,c=Math.cos(hudDeg*rad),n=Math.sin(hudDeg*rad),dx=X*c+Y*n,dy=Y*c-X*n;grab=[e.clientX,e.clientY];
+ if(mode==='motion')yawOff-=dx;else{yaw-=dx;pitch=clamp(pitch+dy,-1.35,1.35)}});
+let downAt=null;
+// A short tap anywhere does the same as the clue's button, so it works however the phone is held
+cv.addEventListener('pointerdown',e=>downAt=[e.clientX,e.clientY,e.timeStamp]);
+cv.addEventListener('pointerup',e=>{if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<8&&e.timeStamp-downAt[2]<300)act()});
+for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>grab=null);
+const keys={};
+addEventListener('keydown',e=>{if(mode==='idle'||!$('book').hidden)return;if(e.target===$('dial')&&/^Arrow/.test(e.key))return;keys[e.key.toLowerCase()]=1;if(/^Arrow/.test(e.key))e.preventDefault()});
+addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
+$('dial').addEventListener('input',e=>{if(mode!=='motion')dialV=+e.target.value});
+
+/* ---------- Tuning ---------- */
+let travelTo=null,jump=0,arrive=null; // jump: burst of static while moving between scenes
+function travel(i,msg){if(travelTo!=null)return;$('book').hidden=true;travelTo=i;arrive=msg;target='';hot=null;toast=0;$('say').classList.remove('on')}
+// Returns the two neighbouring views, how far we are between them, the static level, and the locked view if one is in front.
+function tuned(){
+ const B=state.scene*4,v=(dialV%360+360)%360,i=Math.floor(v/90)%4,a=B+RING[i],b=B+RING[(i+1)%4],m=smooth(.34,.66,v/90-i),oa=open(a),ob=open(b);let T;
+ if(oa&&ob)T={a,b,m,snow:(1-Math.abs(2*m-1))*.55,fog:0,world:m<.06?a:m>.94?b:-1,lock:null};
+ else{ // Locked views stay under a slow, dark haze, over a ghost of the nearest view that is open
+  const w=oa?a:ob?b:m<.5?a:b,near=oa?m:ob?1-m:1,shut=oa?b:ob?a:w;
+  T={a:w,b:w,m:0,snow:near*.9,fog:near,world:near>.06?-1:w,lock:near>.5?shut:null}}
+ if(jump>0){T.snow=Math.max(T.snow,jump);T.world=-1;T.lock=null}
+ return T;
+}
+// A view that has just opened shows through the current one for about a second, once, without a word
+let bleed=null,bleedWait=0;const bled={};
+function bleedThrough(T,dt){
+ if(!state.easy||T.world<0||jump>0||!$('book').hidden){bleed=null;bleedWait=0;return T}
+ if(!bleed){const w=[0,1,2,3].map(t=>state.scene*4+t).find(w=>open(w)&&!state.been[w]&&!bled[w]);if(w==null)return T;
+  bleedWait+=dt;if(bleedWait<1.6)return T;bled[w]=1;bleedWait=0;bleed={w,t:0}}
+ bleed.t+=dt/1.3;if(bleed.t>=1){bleed=null;return T}
+ return{...T,a:T.world,b:bleed.w,m:.55*Math.sin(bleed.t*Math.PI),snow:.04}
+}
+let ticksKey='';
+// Compass and dial marks. With guidance on: hollow = locked, red = open but not visited. Without it they give nothing away.
+function ticks(){
+ const B=state.scene*4,st=[0,1,2,3].map(t=>!state.easy?'':!open(B+t)?'off':state.been[B+t]?'':'new'),k=B+st.join();if(ticksKey===k)return;ticksKey=k;
+ $('ticks').innerHTML=[[-180,3],[-90,1],[0,0],[90,2],[180,3]].map(([d,t])=>`<i class="${st[t]}" style="left:${(d+180)/3.6}%"></i>`).join('');
+ $('pips').innerHTML=RING.map((t,q)=>`<circle class="${st[t]}" cx="22" cy="3" r="${st[t]==='new'?3:2.2}" transform="rotate(${q*90} 22 22)"/>`).join('');
+}
+// Turn the HUD to the nearest quarter against the roll. The browser may already have rotated the page
+// itself, so its angle is taken off. The 55 degree threshold stops it flickering around the diagonals.
+let quarter=0,hudDeg=0,hudKey='';
+function turnHud(){
+ const on=mode==='motion';if(!on)quarter=0;else if(Math.abs(wrap(dialV-quarter))>55)quarter=wrap(Math.round(dialV/90)*90);
+ const page=on?(screen.orientation?.angle??window.orientation??0):0;
+ hudDeg+=wrap(-quarter-page-hudDeg);                       // shortest way round
+ const side=Math.abs(Math.round(hudDeg/90))%2,w=side?innerHeight:innerWidth,h=side?innerWidth:innerHeight,key=[hudDeg,w,h,on].join();
+ if(key!==hudKey){hudKey=key;const H=$('hud');H.style.width=w+'px';H.style.height=h+'px';H.style.transform=`translate(-50%,-50%) rotate(${hudDeg}deg)`;H.classList.toggle('roll',on);H.classList.toggle('wide',on&&w>h)}
+ $('needle').setAttribute('transform',`rotate(${dialV} 22 22)`);
+}
+
+/* ---------- Sound. Everything is synthesised: no files ----------
+   One short tune, Ilona's, runs through the story. Each view plays it differently: whole and warm before,
+   broken now, minor that night, slowed and sour after the glass. Nothing plays continuously: silence is the default. */
+const TUNE=[[7,1],[12,1],[16,2],[14,1],[12,1],[9,2],[7,1],[9,1],[12,3]]; // semitones above C, beats
+// chord and pad: a chord that swells under a phrase, and its level; sea: level of a single passing wave; bird: birdsong; beat: seconds; keep: share of notes that survive; rest: silence between phrases
+const MOOD=[
+ {chord:[-3,4,9],pad:.02,beat:.95,keep:.45,rest:11,vol:.05,oct:0},
+ {chord:[-3,0,8],pad:.024,beat:1.05,keep:.55,rest:13,vol:.045,minor:1,oct:-12},
+ {chord:[0,7,16],pad:.016,bird:1,beat:.46,keep:1,rest:8,vol:.07,oct:0},
+ {chord:[0,7,16],pad:.03,bird:1,beat:.55,keep:1,rest:6,vol:.09,oct:0},
+ {chord:[-3,4,7],pad:.014,sea:.05,beat:1.0,keep:.5,rest:12,vol:.05,oct:0},
+ {chord:[-4,0,8],pad:.026,sea:.03,beat:.72,keep:.85,rest:9,vol:.05,minor:1,oct:-12},
+ {chord:[0,4,12],pad:.018,sea:.035,bird:1,beat:.5,keep:1,rest:8,vol:.075,oct:0},
+ {chord:[-6,0,6],pad:.03,sea:.045,beat:1.3,keep:.7,rest:8,vol:.05,minor:1,sour:35,oct:-12,heart:1}];
+let ac,master,room,noiseBuf,pads=[],soundOn=true,mood=null,step=0,nextNote=0,nextBird=0,nextLeak=0,nextWave=0;
+const hz=n=>261.63*2**(n/12);
+function audio(){
+ if(ac)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ ac=new AC();master=ac.createGain();master.gain.value=soundOn?.9:0;const comp=ac.createDynamicsCompressor();master.connect(comp).connect(ac.destination);
+ // A soft room made from decaying noise
+ const ir=ac.createBuffer(2,ac.sampleRate*2.6,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3}
+ const cv2=ac.createConvolver();cv2.buffer=ir;room=ac.createGain();room.gain.value=.5;room.connect(cv2).connect(master);
+ const nb=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),d=nb.getChannelData(0);let b=0;for(let i=0;i<d.length;i++){b=(b+(Math.random()*2-1)*.04)/1.01;d[i]=b*4}
+ noiseBuf=nb;
+ pads=[0,1,2].map(i=>{const o=ac.createOscillator(),l=ac.createBiquadFilter(),g=ac.createGain();o.type='triangle';o.detune.value=(i-1)*5;l.type='lowpass';l.frequency.value=700;g.gain.value=0;o.connect(l).connect(g);g.connect(master);g.connect(room);o.start();return{o,g}});
+}
+// One felt-hammer note
+function pluck(n,at,vol,len=1.6,cents=0){const t=ac.currentTime+at,g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+len);g.connect(master);g.connect(room);
+ for(const[m,v]of[[1,1],[2,.22],[3.01,.06]]){const o=ac.createOscillator(),k=ac.createGain();o.frequency.value=hz(n)*m;o.detune.value=cents;k.gain.value=v;o.connect(k).connect(g);o.start(t);o.stop(t+len+.05)}}
+function thump(at,f,vol){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.frequency.setValueAtTime(f*2,t);o.frequency.exponentialRampToValueAtTime(f,t+.05);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.connect(g);g.connect(master);g.connect(room);o.start(t);o.stop(t+.2)}
+const knock=(vol,gap)=>{if(ac)for(let i=0;i<3;i++)thump(i*gap,150,vol)};
+const chime=big=>{if(ac)(big?[12,19,24]:[19]).forEach((n,i)=>pluck(n,i*.13,big?.06:.025,big?2.4:.9))};
+const rattle=()=>{if(ac)for(let i=0;i<7;i++)pluck(50+Math.random()*9,i*.055+Math.random()*.03,.02,.05)};
+// One wave: rises, breaks, and is gone
+function wave(vol){const t=ac.currentTime,s=ac.createBufferSource(),l=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;s.loop=true;l.type='lowpass';l.frequency.setValueAtTime(250,t);l.frequency.linearRampToValueAtTime(800,t+1.8);l.frequency.linearRampToValueAtTime(250,t+5);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+1.8);g.gain.linearRampToValueAtTime(0,t+5);s.connect(l).connect(g);g.connect(master);s.start(t,Math.random()*3);s.stop(t+5.1)}
+// The view's chord swells once under a phrase, then dies away completely
+function swell(M){const t=ac.currentTime,len=TUNE.reduce((a,n)=>a+n[1],0)*M.beat;pads.forEach((p,i)=>{p.o.frequency.setTargetAtTime(hz(M.chord[i]),t,.05);p.g.gain.cancelScheduledValues(t);p.g.gain.setTargetAtTime(M.pad,t+.2,1.2);p.g.gain.setTargetAtTime(0,t+len*.7,1.1)})}
+function bird(){const t=ac.currentTime,n=2+Math.floor(Math.random()*3);for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),s=t+i*.13,f=2600+Math.random()*900;o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(f*1.25,s+.05);o.frequency.exponentialRampToValueAtTime(f*.9,s+.1);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.007,s+.02);g.gain.linearRampToValueAtTime(0,s+.1);o.connect(g);g.connect(room);o.start(s);o.stop(s+.12)}}
+// Called every frame: places the next note, wave or leak for the current view
+function score(T,now){
+ if(!ac)return;const t=ac.currentTime,key=mode==='idle'?-1:T.lock??(T.m>.5?T.b:T.a),M=MOOD[key],lock=T.lock!=null;
+ const id=key+(lock?'L':'');
+ if(id!==mood){mood=id;step=0;nextNote=now+1400;nextBird=now+2500;nextLeak=now+900;nextWave=now+3000;
+  pads.forEach(p=>{p.g.gain.cancelScheduledValues(t);p.g.gain.setTargetAtTime(0,t,.3)})}
+ if(!M||!$('book').hidden)return;
+ if(lock){ // Only one quiet thing leaks out, and rarely
+  if(now>nextLeak){if(key===3){knock(.16,.42);nextLeak=now+14000}else if(key===7&&(noted('5:glass'))){thump(0,75,.2);thump(.26,65,.13);nextLeak=now+1900}else{pluck(TUNE[step%3][0],0,.02,2.5);step++;nextLeak=now+5200}}return}
+ if(M.heart&&now>nextLeak){thump(0,75,.13);thump(.27,65,.08);nextLeak=now+1700}
+ if(M.sea&&now>nextWave){wave(M.sea);nextWave=now+16000+Math.random()*16000}
+ if(M.bird&&now>nextBird){bird();nextBird=now+4000+Math.random()*8000}
+ if(now>nextNote){if(step===0)swell(M);const[n,b]=TUNE[step],k=M.minor?({16:15,9:8}[n]??n):n;
+  if(step===0||step===TUNE.length-1||Math.random()<M.keep)pluck(k+M.oct,0,M.vol*(.8+Math.random()*.3),1.2+b*M.beat,M.sour?(Math.random()-.5)*2*M.sour:0);
+  step++;nextNote=now+b*M.beat*1000;if(step>=TUNE.length){step=0;nextNote+=M.rest*1000*(.8+Math.random()*.6)}}
+}
+addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+$('sound').onclick=()=>{soundOn=!soundOn;audio();if(master)master.gain.value=soundOn?.9:0;$('sound').textContent=soundOn?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',soundOn)};
+
+/* ---------- Main loop ---------- */
+let last=0,dwell=0,target='',toast=0,lastRoll=0;
+const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o};
+const say=(t,b,ms=0)=>{$('sayT').textContent=t;$('sayB').textContent=b;$('say').classList.add('on');if(ms)toast=performance.now()+ms};
+function frame(now){
+ requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(keys.arrowleft)yaw-=dt*1.3;if(keys.arrowright)yaw+=dt*1.3;if(keys.arrowup)pitch=clamp(pitch+dt,-1.35,1.35);if(keys.arrowdown)pitch=clamp(pitch-dt,-1.35,1.35);
+ if(mode!=='motion'){if(keys.q)dialV=wrap(dialV-dt*90);if(keys.e)dialV=wrap(dialV+dt*90)}
+ cam=mode==='motion'&&ori?motionCam():dragCam();
+ if(cam.roll!=null){ // Roll means little when looking almost straight up or down, so keep the last value there
+  if(Math.abs(cam.f[1])<.85)lastRoll=cam.roll;dialV=wrap(dialV+wrap(lastRoll-dialV)*Math.min(1,dt*9))}
+ if(document.activeElement!==$('dial')||mode==='motion'||keys.q||keys.e)$('dial').value=dialV;
+ turnHud();const T=tuned();if(gl)draw(bleedThrough(T,dt),now/1000);
+ if(mode!=='idle'&&$('book').hidden)play(T,dt,now);
+ score(T,now);
+}
+let lens=1;                           // focal scale of the last frame, reused to place glints
+function draw(T,t){
+ const px=Math.min(devicePixelRatio||1,1.75),w=Math.round(innerWidth*px),h=Math.round(innerHeight*px);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+ gl.viewport(0,0,w,h);gl.clearColor(...W[T.a].ink,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ const F=mode==='motion'&&w>h?w/h/Math.tan(37*rad):1/Math.tan((w>h?62:74)*rad/2),n=.05,f=20,{r,u,f:d}=cam,e=eye();lens=F;
+ const Pm=[F*h/w,0,0,0,0,F,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0],Vm=[r[0],u[0],-d[0],0,r[1],u[1],-d[1],0,r[2],u[2],-d[2],0,-dot(r,e),-dot(u,e),dot(d,e),1];
+ gl.uniformMatrix4fv(U.M,false,mul(Pm,Vm));gl.uniform1f(U.px,px);gl.uniform1f(U.time,t%60);gl.uniform1f(U.mixv,T.m);gl.uniform1f(U.snow,T.snow);gl.uniform1f(U.fog,T.fog);
+ [[T.a,0],[T.b,1]].forEach(([i,sec])=>{if(sec?T.m<=0:T.m>=1)return;const q=W[i],m=meshes[meshFor(i)];
+  gl.uniform1i(U.second,sec);for(const k of['ink','mid','lit','lamp'])gl.uniform3fv(U[k],q[k]);gl.uniform1f(U.pow_,q.pow);gl.uniform1f(U.amb,q.amb);
+  gl.uniform1i(U.ns,m.s.length);gl.uniform3fv(U.sc,m.s.flatMap(s=>s.slice(0,3)));gl.uniform3fv(U.sh,m.s.flatMap(s=>s.slice(3)));
+  gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,m.n)});
+}
+// The eye sits slightly ahead of the neck, so turning gives a little real parallax without position tracking.
+const eye=()=>SCENES[state.scene].eye.map((x,i)=>x+cam.f[i]*.12);
+const read=c=>typeof c.text==='function'?c.text():c.text, there=c=>!c.when||c.when();
+let hot=null,hotUntil=0,actKey='';     // clue on show; it lingers so a thumb can reach its button
+function act(){const a=hot?.act?.();if(a&&$('say').classList.contains('on')){a.run();hot=null}}
+$('act').onclick=act;
+// Glints mark clues that still have something new to say
+const SPARKS=[...Array(7)].map(()=>$('glints').appendChild(document.createElement('i')));
+function glints(T,e,aimed){
+ let k=0;if(state.easy&&T.world>=0)for(const c of CLUES[T.world]){if(c===aimed||!there(c)||state.read.includes(c.id+read(c)))continue;
+  const v=sub(c.at,e),z=dot(v,cam.f);if(z<.1)continue;const x=.5+dot(v,cam.r)/z*lens*innerHeight/innerWidth/2,y=.5-dot(v,cam.u)/z*lens/2;
+  if(x<0||x>1||y<0||y>1)continue;const s=SPARKS[k++];if(!s)break;s.style.display='block';s.style.transform=`translate(${x*innerWidth}px,${y*innerHeight}px)`}
+ for(;k<SPARKS.length;k++)SPARKS[k].style.display='none';
+}
+function play(T,dt,now){
+ // Cross into another memory: static rises, the scene swaps under it, static falls
+ if(travelTo!=null){jump=Math.min(1,jump+dt*2.2);if(jump>=1){state.scene=travelTo;travelTo=null;recentre(); /* arrive facing the scene, wherever the player happens to stand */ if(arrive)say(...arrive,4200)}}
+ else jump=Math.max(0,jump-dt*1.3);
+ if(T.world>=0)state.been[T.world]=1;ticks();
+ const e=eye();let best=null,score=1;
+ if(T.world>=0)for(const c of CLUES[T.world]){if(!there(c))continue;const v=sub(c.at,e),dist=Math.hypot(...v),ang=Math.acos(clamp(dot(norm(v),cam.f),-1,1)),s=ang/Math.atan(c.r/dist);if(s<score){score=s;best=c}}
+ glints(T,e,best);
+ const id=best?T.world+':'+best.id:'';if(id!==target){target=id;dwell=0}
+ dwell+=dt;$('ring').setAttribute('opacity',best?1:.35);$('ring').setAttribute('r',best?16:13);
+ if(now>toast){
+  if(best&&dwell>.25){hot=best;hotUntil=now+1600;const t=read(best),rk=best.id+t;say(best.title,t);if(!state.read.includes(rk)){state.read.push(rk);chime(false)}note(id);best.seen?.();if(best.opens!=null)unlock(best.opens)}
+  else if(T.lock!=null){hot=null;say(...LOCK[T.lock]())}
+  else if(!best&&(!hot?.act?.()||now>hotUntil)){hot=null;$('say').classList.remove('on')}
+ }else hot=null;
+ const a=hot?.act?.(),k=a?a.label:'';if(k!==actKey){actKey=k;$('act').hidden=!k;$('act').textContent=k}
+ $('station').textContent=T.lock!=null?'Not yet':T.world<0?'Between times':W[T.world].name;
+}
+
+/* ---------- Notebook and map ---------- */
+function note(k){if(state.notes.includes(k))return;state.notes.push(k);$('count').textContent=state.notes.length}
+// Each scene is drawn as a compass: now on top, that night left, before right, the locked view below. Lines are links that kept the phone's orientation.
+function drawMap(){
+ const cx=170,pos=[[0,-46],[-106,0],[106,0],[0,46]],Y=[78,262],known=[1,open(4)||open(5)||open(6)],now=tuned().world;let h='';
+ for(const[a,b]of LINKS)if(open(a)&&open(b)&&(a!==0||F().aspirin)){const t=a%4,x=cx+pos[t][0];h+=t===0?`<path d="M${cx+48} ${Y[0]-46}H332V${Y[1]-46}H${cx+48}"/>`:`<path d="M${x} ${Y[0]+16}V${Y[1]-16}"/>`}
+  if(F().told)h+=`<path d="M${cx-48} ${Y[0]-46}H4V367H62"/><text x="${cx}" y="372">The marina, not built yet</text>`;
+ Y.forEach((y,s)=>{if(!known[s]){h+=`<text class="dim" x="${cx}" y="${y+5}">Somewhere I can’t remember</text>`;return}
+  h+=`<text class="nm" x="${cx}" y="${y+6}">${SCENES[s].name}</text>`;
+  pos.forEach(([dx,dy],t)=>{const w=s*4+t,known=open(w)&&(state.easy||state.been[w]),c=!known?'off':w===now?'here':state.been[w]?'':'new',x=cx+dx,label=known?W[w].name:'?';
+   h+=`<g class="${c}"><rect x="${x-(t%3?56:48)}" y="${y+dy-15}" width="${t%3?112:96}" height="30" rx="3"/><text x="${x}" y="${y+dy+5}">${label==='Three weeks before'?'3 weeks before':label}</text></g>`})});
+ $('map').innerHTML=h;
+}
+function openBook(){
+ drawMap();const known=[0,...(open(4)||open(5)||open(6)?[1]:[])];
+ $('places').innerHTML=known.length>1?known.filter(i=>i!==state.scene).map(i=>`<button data-go="${i}">Go to ${SCENES[i].name.toLowerCase()}</button>`).join(''):'';
+ $('notes').innerHTML=SCENES.map((s,i)=>[0,2,1,3].map(t=>{const w=i*4+t,c=CLUES[w].filter(c=>noted(w+':'+c.id));return c.length?`<h3>${s.name}, ${s.times[t].toLowerCase()}</h3>`+c.map(c=>`<p><b>${c.title}.</b> ${read(c)}</p>`).join(''):''}).join('')).join('')||'<p class="sub">Nothing yet. Aim at things to remember them.</p>';
+ $('hintT').textContent='';asked=0;$('hint').textContent='Give me a hint';showEasy();$('book').hidden=false;$('book').scrollTop=0;$('close').focus();
+}
+$('bookBtn').onclick=openBook;$('close').onclick=()=>$('book').hidden=true;$('center').onclick=recentre;
+$('places').onclick=e=>{const i=e.target.dataset?.go;if(i!=null)travel(+i,[SCENES[i].name,'Still here. Still frozen.'])};
+let asked=0;
+$('hint').onclick=()=>{asked=Math.min(2,asked+1);$('hintT').textContent=HINTS.find(h=>h[0]())[asked];$('hint').textContent='Just tell me'};
+const showEasy=()=>{$('easy').textContent=state.easy?'Guidance on':'Guidance off';$('easy').setAttribute('aria-pressed',state.easy)};
+$('easy').onclick=()=>{state.easy=!state.easy;showEasy();drawMap()};
+$('endOk').onclick=()=>$('end').hidden=true;
+
+/* ---------- Starting, with motion if the browser gives it ---------- */
+let perms=null,permState='';
+(async()=>{try{perms=await window.claude?.use?.('permissions');permState=await perms?.state?.('motion')||''}catch{}
+ if(permState==='unavailable')noMotion()})();
+function noMotion(){$('goMotion').hidden=true;$('goDrag').classList.add('go');$('msg').textContent='Motion is not available in this view. To look by moving, open this page in your phone’s own browser.'}
+function begin(m){setTimeout(()=>knock(.5,.3),500);mode=m;$('intro').hidden=true;$('dial').disabled=m==='motion'}
+$('goDrag').onclick=()=>{audio();begin('drag')};
+$('goMotion').onclick=async()=>{
+ audio();$('msg').textContent='Looking for the motion sensor…';
+ try{
+  // The page host asks once and may reload the page after a yes. iOS then asks separately.
+  if(perms?.request&&permState!=='granted'){await perms.request(['motion']);permState=await perms.state?.('motion')||''}
+  for(const E of[window.DeviceOrientationEvent,window.DeviceMotionEvent])if(E?.requestPermission){const r=await E.requestPermission();if(r!=='granted')throw 0}
+ }catch{$('msg').textContent='Motion was not allowed. Tap again to retry, or look by dragging.';return}
+ addEventListener('deviceorientation',onOri);
+ setTimeout(()=>{if(seenMotion){begin('motion');recentre()}else noMotion()},1000);
+};
+// Survive a republish while open: progress is plain JSON.
+const boot=d=>{if(d?.views)Object.assign(state,d);$('count').textContent=state.notes.length;ticks()};
+window.claude?.hot?.snapshot?.(()=>state);
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+// Handy while tuning the design: game.look(yawDegrees, pitchDegrees), game.tune(degrees)
+window.game={state,cam:()=>({...cam,dial:dialV}),look:(y,p)=>{yaw=y*rad;pitch=p*rad},tune:d=>{dialV=d;$('dial').value=d}};
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
