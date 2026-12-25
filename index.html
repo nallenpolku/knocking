@@ -84,12 +84,9 @@ button.go{background:var(--red);border-color:var(--red);color:#1b0502;font-weigh
 <p></p><button id="hint">Give me a hint</button> <button id="easy" aria-pressed="false">Guidance off</button><p id="hintT"></p>
 </section>
 <section id="end" class="sheet" hidden>
-<h2>One breath</h2>
-<p>The instant moves, by one breath. The detective looks at the scarf and lowers his hand.</p>
-<p>“She was carried onto a boat,” I say. “The Kestrel.”</p>
-<p>“Then who was on board?” he says.</p>
-<p class="sub">The next memory, the marina, isn’t built yet. The hallway’s last view stays locked until the whole story is remembered.</p>
-<button id="endOk" class="go">Keep looking around</button>
+<h2 id="endT"></h2>
+<div id="endB"></div>
+<button id="endOk" class="go"></button>
 </section>
 </div>
 
@@ -132,7 +129,7 @@ const wrap=d=>((d+180)%360+360)%360-180;
    In the morning the player went back to Skerry House to look for her, and was home again just before the knock.
    Second rule: things can only be done in the hallway now. Everything else already happened, so reaching into it fails.
    3, the hallway some day, is the ending. */
-const LINKS=[[2,6],[1,5],[0,4]];     // scene-to-scene links, drawn on the map once both ends are open
+const LINKS=[[2,6],[1,5],[0,4,344]]; // scene-to-scene links, drawn on the map once both ends are open. The third number is explained in drawMap()
 const state={easy:false,notes:[],read:[],flags:{},views:{0:1},been:{0:1},scene:0};
 const F=()=>state.flags, open=w=>!!state.views[w], noted=k=>state.notes.includes(k);
 const unlock=w=>{if(!open(w)){state.views[w]=1;if(state.easy){chime(true);try{navigator.vibrate?.(40)}catch{}}}};
@@ -152,13 +149,15 @@ const CAL=[-1.05,1.5,-1.15], C=(id,at,r,title,text,x={})=>({id,at,r,title,text,.
 // Reaching into a memory: the player learns by trying that nothing there can be taken
 const grasp=()=>F().need&&!F().aspirin&&{label:'Take the aspirin',run(){say('Nothing','My fingers close on air. This already happened.',3800)}};
 const knowsScarf=()=>noted('1:scarf')&&(noted('5:man')||noted('7:carry'));
+// The present moves by one breath: a full page, because it matters more than a clue
+const moment=(title,lines,ok='Keep looking around')=>{$('endT').textContent=title;$('endB').innerHTML=lines.map(l=>`<p>${l}</p>`).join('');$('endOk').textContent=ok;$('end').hidden=false;$('endOk').focus()};
 const link=(label,view,msg)=>()=>({label,run(){unlock(view);travel(view>>2,msg)}});
 const CLUES=[
  [ // 0 Hallway, now
   C('police',[0,1.35,-2.2],.42,'The detective',()=>F().told?'He has lowered his hand. He is listening.':F().scarf?'His hand is still in the air. Mine isn’t empty any more.':'He says Ilona’s name, then the word murder. Everything stops. I reach for last night and there is nothing there. I have to try to remember.',{opens:2,
    act:()=>F().scarf&&!F().told&&{label:'Show him the scarf',run(){
     if(!F().boat)return say('The detective','His eyes go to it and stay there. “Whose is it?” he says. I don’t know enough to answer.',5000);
-    F().told=true;$('end').hidden=false;$('endOk').focus()}}}),
+    F().told=true;moment('One breath',['The instant moves, by one breath. The detective looks at the scarf and lowers his hand.','“She was carried onto a boat,” I say. “The Kestrel.”','“Then who was on board?” he says.'])}}}),
   C('scarf',[.72,.05,-.84],.24,'Under the table',()=>knowsScarf()?'His scarf. I pulled it off him when I fell.':'Something pale, kicked out of sight.',
    {when:()=>!F().scarf,act:()=>knowsScarf()&&{label:'Pick up the scarf',run(){F().scarf=true;say('The scarf','Real wool, in my real hand.',3500)}}}),
   C('calendar',CAL,.36,'The calendar',()=>open(6)?'The page is gone, but I know what it said now.':'This month has been torn away. I never tear them off early.'),
@@ -277,11 +276,12 @@ function cloth(path,w,c=1){
 const glass=(x,z,full)=>{const y=.77;limb([x,y,z],[x,y+.006,z],.035,.035,.8);limb([x,y,z],[x,y+.07,z],.005,.005,.8);limb([x,y+.07,z],[x,y+.17,z],.018,.04,.85);if(full)limb([x,y+.171,z],[x,y+.172,z],.034,.034,1,4)};
 const chair=(x,z,ry)=>{const c=Math.cos(ry),s=Math.sin(ry),b=(a,y,d,w,h,e,k)=>box(x+a*c+d*s,y,z-a*s+d*c,w,h,e,k,0,ry);b(0,.46,0,.42,.05,.42,.5);for(const g of[-.18,.18]){b(g,.22,.18,.04,.44,.04,.4);b(g,.48,-.19,.04,.95,.04,.4)}b(0,.86,-.19,.4,.12,.03,.5);b(0,.66,-.19,.4,.05,.03,.5)};
 
-// Extra meshes: 8 = view 2 with the aspirin showing, 9 = view 0 without the scarf, 10 = view 0 with the detective's hand lowered
-const VARIANT={8:2,9:0,10:0};
-const meshFor=i=>{const f=state.flags;return i===2&&f.need?8:i===0&&f.told?10:i===0&&f.scarf?9:i};
-function hallway(t,v){
- const pills=v===8;
+// Extra meshes for views whose contents change. They are numbered after the last view, in this order.
+// stage counts what has been done in the hallway now: 1 scarf picked up, 2 scarf shown.
+const EXTRA=[{of:2,pills:1},{of:0,stage:1},{of:0,stage:2}];
+const stage=()=>{const f=state.flags;return f.told?2:f.scarf?1:0};
+const meshFor=i=>{const x=i===2&&state.flags.need?EXTRA.findIndex(e=>e.pills):i===0&&stage()?EXTRA.findIndex(e=>e.stage===stage()):-1;return x<0?i:W.length+x};
+function hallway(t,{pills,stage=0}){
  // Narrow hall, front door straight ahead
  box(0,-.05,.1,2.3,.1,5.1,.5,2);box(0,2.5,.1,2.3,.1,5.1,.6);for(const g of[-1,1]){box(g*1.15,1.22,.1,.1,2.5,5.1,.62);box(g*1.09,.5,.1,.02,1,5.1,.42);box(g*1.08,1.01,.1,.04,.05,5.1,.7);box(g*1.085,.07,.1,.03,.14,5.1,.7)}
  for(const g of[-1,1])box(g*.83,1.22,-2.45,.66,2.5,.1,.62);box(0,2.3,-2.45,1,.4,.1,.62);for(const g of[-1,1])box(g*.53,1.05,-2.39,.08,2.1,.06,.8);box(0,2.12,-2.39,1.14,.08,.06,.8);
@@ -315,8 +315,8 @@ function hallway(t,v){
   limb([.9,.83,-.55],[.9,.89,-.55],.05,.1,.95);limb([.9,.892,-.55],[.9,.893,-.55],.085,.085,.25);if(t===0){box(.88,.9,-.53,.06,.01,.02,1,0,.6);ball(.92,.9,-.58,.02,.008,.02,1)}
   if(t>1){limb([.95,.83,-.15],[.95,1.03,-.15],.045,.035,.9);for(const[a,b]of[[-.05,.05],[.03,-.06],[.0,.09],[-.03,-.02]]){limb([.95,1.02,-.15],[.93+a,1.25,-.15+b],.005,.005,.3);ball(.93+a,1.27,-.15+b,.04,.035,.04,1,4)}}}
  // Who and what is there
- if(t===0){fig(0,-2.15,0,{coat:.32,hem:.35,flare:.24,hair:.15,right:v===10?DOWN(-1):[[-.3,1.2,.14],[-.17,1.42,.36]],left:[[.26,1.14,.08],[.12,1.18,.3]]});
-  if(v!==9&&v!==10)cloth([[1.0,-.45],[.84,-.72],[.66,-.72],[.56,-.95],[.36,-.92]],.16); // scarf under the table
+ if(t===0){fig(0,-2.15,0,{coat:.32,hem:.35,flare:.24,hair:.15,right:stage>1?DOWN(-1):[[-.3,1.2,.14],[-.17,1.42,.36]],left:[[.26,1.14,.08],[.12,1.18,.3]]});
+  if(!stage)cloth([[1.0,-.45],[.84,-.72],[.66,-.72],[.56,-.95],[.36,-.92]],.16); // scarf under the table
   box(.1,1.2,-1.83,.09,.11,.015,1,3);box(.1,1.2,-1.82,.035,.045,.01,1,4);
   fig(.36,-3.0,-.2,{coat:.14,hair:.1,cap:1,left:DOWN(1),right:DOWN(-1)});shade(0,.95,-2.15,.36,1.5,.26)}
  if(t===1){cloth([[-.62,-1.5],[-.4,-1.38],[-.22,-1.62],[-.02,-1.42],[.1,-1.55]],.17);
@@ -366,7 +366,8 @@ function dinner(t){
   limb(U(-.42,1.22,.34),U(.12,1.12,.36),.14,.15,.9);limb(U(.12,1.12,.36),U(.5,1.22,.34),.1,.08,.9);limb(U(.5,1.22,.34),U(.66,.82,.32),.06,.045,.9);ball(...U(.67,.78,.32),.05,.05,.08,.1);
   ball(...U(-.6,1.26,.32),.11,.1,.1,.95);ball(...U(-.63,1.23,.3),.115,.11,.11,.22);limb(U(-.66,1.22,.28),U(-.72,.88,.26),.09,.05,.22);arm(U(-.36,1.25,.26),U(-.34,1.42,.05),U(-.22,1.2,-.1),.9);shade(-1,1,-2.3,.4,1.6,.35)}
 }
-function build(w){V=[];S=[];w in VARIANT?hallway(VARIANT[w],w):(w<4?hallway:dinner)(w%4);return{v:new Float32Array(V),s:S}}
+const BUILDERS=[hallway,dinner];       // one per entry in SCENES
+function build(w){V=[];S=[];const x=EXTRA[w-W.length]??{of:w};BUILDERS[x.of>>2](x.of%4,x);return{v:new Float32Array(V),s:S}}
 
 /* ---------- Renderer: plain WebGL2, no libraries ---------- */
 const cv=$('view'), gl=cv.getContext('webgl2',{antialias:true});
@@ -403,7 +404,7 @@ let U={},meshes=[];
 function initGL(){
  const pr=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(x));gl.attachShader(pr,x)}
  gl.linkProgram(pr);gl.useProgram(pr);U=new Proxy({},{get:(t,k)=>t[k]??=gl.getUniformLocation(pr,k)});
- meshes=[...W,0,0,0].map((_,i)=>{const b=build(i),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,b.v,gl.STATIC_DRAW);
+ meshes=[...W,...EXTRA].map((_,i)=>{const b=build(i),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,b.v,gl.STATIC_DRAW);
   let off=0;[3,3,4,2].forEach((n,a)=>{gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,48,off);off+=n*4});
   return{vao,n:b.v.length/12,s:b.s.slice(0,MAXS)}});
  gl.enable(gl.DEPTH_TEST);
@@ -606,18 +607,21 @@ function play(T,dt,now){
 /* ---------- Notebook and map ---------- */
 function note(k){if(state.notes.includes(k))return;state.notes.push(k);$('count').textContent=state.notes.length}
 // Each scene is drawn as a compass: now on top, that night left, before right, the locked view below. Lines are links that kept the phone's orientation.
+const found=i=>i===0||[0,1,2,3].some(t=>open(i*4+t));
 function drawMap(){
- const cx=170,pos=[[0,-46],[-106,0],[106,0],[0,46]],Y=[78,262],known=[1,open(4)||open(5)||open(6)],now=tuned().world;let h='';
- for(const[a,b]of LINKS)if(open(a)&&open(b)&&(a!==0||F().aspirin)){const t=a%4,x=cx+pos[t][0];h+=t===0?`<path d="M${cx+48} ${Y[0]-46}H332V${Y[1]-46}H${cx+48}"/>`:`<path d="M${x} ${Y[0]+16}V${Y[1]-16}"/>`}
-  if(F().told)h+=`<path d="M${cx-48} ${Y[0]-46}H4V367H62"/><text x="${cx}" y="372">The marina, not built yet</text>`;
- Y.forEach((y,s)=>{if(!known[s]){h+=`<text class="dim" x="${cx}" y="${y+5}">Somewhere I can’t remember</text>`;return}
+ const cx=170,H=184,pos=[[0,-46],[-106,0],[106,0],[0,46]],Y=i=>78+i*H,now=tuned().world;let h='';
+ for(const[a,b,side]of LINKS)if(open(a)&&open(b)&&(b!==4||F().aspirin)){const t=a%4,x=cx+pos[t][0],ya=Y(a>>2)+pos[t][1],yb=Y(b>>2)+pos[t][1];
+  // Neighbours join straight down. The rest run past the edge of the map, at x = side.
+  h+=side==null?`<path d="M${x} ${ya+15}V${yb-15}"/>`:`<path d="M${cx+(side>cx?56:-56)} ${ya}H${side}V${yb}H${cx+(side>cx?56:-56)}"/>`}
+ const last=SCENES.findIndex((_,i)=>!found(i)),shown=last<0?SCENES.length:last+1;   // the found ones, and one blank after them
+ for(let s=0;s<shown;s++){const y=Y(s);if(!found(s)){h+=`<text class="dim" x="${cx}" y="${y-20}">Somewhere I can’t remember</text>`;continue}
   h+=`<text class="nm" x="${cx}" y="${y+6}">${SCENES[s].name}</text>`;
   pos.forEach(([dx,dy],t)=>{const w=s*4+t,known=open(w)&&(state.easy||state.been[w]),c=!known?'off':w===now?'here':state.been[w]?'':'new',x=cx+dx,label=known?W[w].name:'?';
-   h+=`<g class="${c}"><rect x="${x-(t%3?56:48)}" y="${y+dy-15}" width="${t%3?112:96}" height="30" rx="3"/><text x="${x}" y="${y+dy+5}">${label==='Three weeks before'?'3 weeks before':label}</text></g>`})});
- $('map').innerHTML=h;
+   h+=`<g class="${c}"><rect x="${x-56}" y="${y+dy-15}" width="112" height="30" rx="3"/><text x="${x}" y="${y+dy+5}">${label==='Three weeks before'?'3 weeks before':label}</text></g>`})}
+ $('map').innerHTML=h;$('map').setAttribute('viewBox',`-16 0 372 ${last<0?shown*H-28:last*H+80}`);
 }
 function openBook(){
- drawMap();const known=[0,...(open(4)||open(5)||open(6)?[1]:[])];
+ drawMap();const known=SCENES.map((_,i)=>i).filter(found);
  $('places').innerHTML=known.length>1?known.filter(i=>i!==state.scene).map(i=>`<button data-go="${i}">Go to ${SCENES[i].name.toLowerCase()}</button>`).join(''):'';
  $('notes').innerHTML=SCENES.map((s,i)=>[0,2,1,3].map(t=>{const w=i*4+t,c=CLUES[w].filter(c=>noted(w+':'+c.id));return c.length?`<h3>${s.name}, ${s.times[t].toLowerCase()}</h3>`+c.map(c=>`<p><b>${c.title}.</b> ${read(c)}</p>`).join(''):''}).join('')).join('')||'<p class="sub">Nothing yet. Aim at things to remember them.</p>';
  $('hintT').textContent='';asked=0;$('hint').textContent='Give me a hint';showEasy();$('book').hidden=false;$('book').scrollTop=0;$('close').focus();
