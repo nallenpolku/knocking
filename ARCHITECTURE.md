@@ -39,7 +39,7 @@ A view is a number: `scene * 4 + time`.
 - `been`: which views have been visited
 - `notes`: clues seen, as `"view:id"`
 - `read`: clue texts seen, used by the stars in guidance mode
-- `flags`: story facts, such as `need`, `aspirin`, `boat`, `scarf`, `told`
+- `flags`: story facts, such as `need`, `aspirin`, `boat`, `scarf`. Those that move the present, in order: `told`, `named`, `shown`, `sent`. `home` is the ending
 - `scene`: the current scene
 - `easy`: guidance on or off
 
@@ -72,6 +72,8 @@ C(id, [x, y, z], radius, title, text, { act, opens, seen, when })
 5. `play()` handles clues and scene changes.
 6. `score()` schedules sound.
 
+`moment(title, lines)` shows a full page over the scene. It is used each time the present moves by one breath.
+
 An exception in any step repeats every frame and stops the steps after it.
 
 ## Motion
@@ -84,13 +86,15 @@ The sensor needs https and, on iOS, a permission request from a tap. If no readi
 
 Units are metres. The player is near the origin and faces -z, with +x to the right. Each builder runs once per view at start and bakes everything into one vertex list.
 
-- `box`, `limb` (a tapered tube) and `ball` are the primitives.
+- `box`, `limb` (a tapered tube), `ball` and `quad` are the primitives.
+- `letters` writes signs from a small built-in block font. Add a letter to `FONT` before using it.
+- `kestrel` is the boat, used in two scenes.
 - `fig` makes a person, `cloth` a strip of fabric. `chair` and `glass` are ready-made props.
 - `shade` adds an invisible box that casts a shadow. At most 12 per view are used.
 
 Materials are a number: 0 plain, 1 wall planks, 2 floor planks, 3 glowing, 4 red accent.
 
-A view whose contents change has extra meshes. `VARIANT` says which view each one is based on, and `meshFor()` picks one from the flags. To add one, also extend the list in `initGL()`.
+A view whose contents change has extra meshes. `EXTRA` lists them, each with the view it is based on (`of`) and what differs. The builder receives that entry as its second argument, and `meshFor()` picks one from the flags. `stage()` counts how far the hallway's present has moved.
 
 ## Rendering
 
@@ -107,9 +111,9 @@ All sound is synthesised. `MOOD` has one entry per view: the chord, tempo, how m
 ## Adding a scene
 
 1. Add an entry to `SCENES`: name, eye position, four time names, four lights.
-2. Write a builder for its geometry, and call it from `build()`, which now assumes two scenes.
+2. Write a builder for its geometry and add it to `BUILDERS`.
 3. Add four entries each to `CLUES`, `LOCK` and `MOOD`.
-4. Move the variant mesh numbers. They start at 8, which is where the third scene's views begin.
-5. Update `LINKS`, `HINTS` and the map comment.
-6. Extend `drawMap()` and `openBook()`, which are laid out for two scenes.
-7. Update `STORY.md`.
+4. Update `LINKS`, `HINTS` and the map comment. A link between scenes that aren't neighbours needs a third number: where its line runs past the edge of the map.
+5. Update `STORY.md` and `GAME.md`.
+
+The map, the notebook and the extra meshes adapt to the number of scenes.

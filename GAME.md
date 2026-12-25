@@ -1,6 +1,6 @@
 # How the game works
 
-This describes the mechanics. Light spoilers for the first scene. The full path is in [STORY.md](STORY.md).
+This describes the mechanics. The table of scenes spoils their names. The full path is in [STORY.md](STORY.md).
 
 ## Controls
 
@@ -18,14 +18,14 @@ In motion mode, dragging sideways also shifts the direction you face. Arriving i
 
 A scene is one place at four times. How you hold the phone picks the time:
 
-| Phone | Time | Hallway | Dinner |
-|---|---|---|---|
-| Upright | Now, or the latest time | Now | This morning |
-| Rolled left | That night | That night | That night |
-| Rolled right | Before | Three weeks before | A year before |
-| Upside down | The locked view | Some day | After the glass |
+| Phone | Time | Hallway | Dinner | Marina | Her office | Boathouse |
+|---|---|---|---|---|---|---|
+| Upright | Now, or the latest time | Now | This morning | This morning | This morning | This morning |
+| Rolled left | That night | That night | That night | That night | That evening | That night |
+| Rolled right | Before | Three weeks before | A year before | That autumn | Two weeks before | An old summer |
+| Upside down | The locked view | Some day | After the glass | Five minutes later | Late that night | An hour from now |
 
-Only the hallway's upright view is called "Now". It is the present, and everything else is a memory.
+Only the hallway's upright view is called "Now". It is the present, and nearly everything else is a memory. Two locked views show what is still to come: the hallway some day, and the boathouse an hour from now.
 
 Between two views the picture dissolves into static. The game starts with one view open. A locked view shows a slow, dark haze and a fragment of thought.
 
@@ -46,7 +46,7 @@ Some clues offer a link to another scene. A link keeps the phone's orientation, 
 
 Things can be taken, used or shown only in the hallway's "Now". Trying in a memory fails: "My fingers close on air. This already happened."
 
-What you have done in the present changes it. A thing you picked up is gone, and the detective reacts to what you show him.
+What you have done in the present changes it. A thing you picked up is gone, and the detective reacts to what you show him. Each time you give him something that counts, the present moves by one breath: a page tells what happens, and the people at the door have changed when it closes.
 
 ## The notebook
 
@@ -57,5 +57,4 @@ What you have done in the present changes it. A thing you picked up is gone, and
 
 ## Current limits
 
-- Two scenes are built. The prototype ends when the detective reacts to the evidence.
 - Progress isn't saved on a normal web host. Reloading starts again.

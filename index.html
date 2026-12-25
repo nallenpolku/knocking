@@ -84,12 +84,9 @@ button.go{background:var(--red);border-color:var(--red);color:#1b0502;font-weigh
 <p></p><button id="hint">Give me a hint</button> <button id="easy" aria-pressed="false">Guidance off</button><p id="hintT"></p>
 </section>
 <section id="end" class="sheet" hidden>
-<h2>One breath</h2>
-<p>The instant moves, by one breath. The detective looks at the scarf and lowers his hand.</p>
-<p>“She was carried onto a boat,” I say. “The Kestrel.”</p>
-<p>“Then who was on board?” he says.</p>
-<p class="sub">The next memory, the marina, isn’t built yet. The hallway’s last view stays locked until the whole story is remembered.</p>
-<button id="endOk" class="go">Keep looking around</button>
+<h2 id="endT"></h2>
+<div id="endB"></div>
+<button id="endOk" class="go"></button>
 </section>
 </div>
 
@@ -110,7 +107,13 @@ const SCENES=[
  {name:'The hallway',eye:[0,1.5,0],times:['Now','That night','Three weeks before','Some day'],
   light:[[[.1,2.15,-.75],1.7,.24],[[.45,1.5,-1.0],1.0,.26],[[.1,2.15,-.6],1.9,.3],[[.2,1.9,-1.1],1.9,.34]]},
  {name:'The dinner',eye:[0,1.22,0],times:['This morning','That night','A year before','After the glass'],
-  light:[[[.9,1.9,-2.3],1.5,.3],[[0,1.78,-1.05],1.8,.17],[[.7,2.0,-1.3],2.0,.36],[[-.6,1.9,-1.35],1.8,.2]]}];
+  light:[[[.9,1.9,-2.3],1.5,.3],[[0,1.78,-1.05],1.8,.17],[[.7,2.0,-1.3],2.0,.36],[[-.6,1.9,-1.35],1.8,.2]]},
+ {name:'The marina',eye:[0,1.5,0],times:['This morning','That night','That autumn','Five minutes later'],
+  light:[[[1.5,4,.5],4.5,.42],[[-.72,2.5,-1.95],2.6,.17],[[-2.5,4,1],6,.45],[[-.72,2.5,-1.95],2.6,.2]]},
+ {name:'Her office',eye:[0,1.5,0],times:['This morning','That evening','Two weeks before','Late that night'],
+  light:[[[1.0,2.2,-1.9],1.8,.34],[[.1,2.25,-1.2],1.9,.2],[[1.0,2.3,-1.7],2.2,.38],[[.35,1.75,-1.45],1.5,.19]]},
+ {name:'The boathouse',eye:[0,1.5,0],times:['This morning','That night','An old summer','An hour from now'],
+  light:[[[-1.5,3.6,.4],3.6,.4],[[.15,2.45,-1.75],2.3,.17],[[2,4,.2],5.5,.42],[[-.45,2.3,-1.0],2.2,.26]]}];
 const W=SCENES.flatMap((s,i)=>TIME.map((t,j)=>({...t,name:s.times[j],lamp:s.light[j][0],pow:s.light[j][1],amb:s.light[j][2]})));
 const RING=[0,2,3,1];                // clockwise from upright, one time per quarter turn
 const wrap=d=>((d+180)%360+360)%360-180;
@@ -125,14 +128,30 @@ const wrap=d=>((d+180)%360+360)%360-180;
      Hearing about the coat also puts the aspirin in Ilona's pocket in 2. It can be seen there but not taken.
      0 hallway now    ==aspirin==>        4 dinner now --> 7 after the glass (stay upright, then turn over)
      7 after the glass --the Kestrel--> 0 the scarf under the table, shown to the detective (upright)
-     0 hallway now    ==the detective==>  the marina, not built   (stay upright)
+     0 hallway now    ==the detective==>  8 marina this morning   (stay upright)
+     8 this morning   --the clock-->      9 marina that night     (turn left)
+     8 this morning   --harbour board-->  10 marina that autumn   (turn right)
+     9 that night     --clock, red light--> 11 five minutes later (turn over)
+     11 five minutes later --the radio--> 0 ask the detective who reported it (upright)
+     10 that autumn   ==Ilona==>          14 office two weeks before (stay right)
+     14 two weeks before --the coat-->    0 unpick the hem, show the photograph (upright)
+     14 two weeks before --the diary-->   13 office that evening  (turn left)
+     13 that evening  --the cabinet-->    12 office this morning  (turn upright)
+     12 this morning  --my glove-->       15 office late that night (turn over)
+     0 hallway now    ==the detective==>  16 boathouse this morning (stay upright)
+     16 this morning  --the padlock-->    17 boathouse that night (turn left)
+     16 this morning  --the mark-->       18 boathouse, an old summer (turn right)
+     17 and 18, her three knocks -->      16 the door again --> 0 tell the detective (upright)
+     0 telling him    -->                 19 boathouse, an hour from now (turn over)
+     19 the door      ==three knocks==>   3 hallway some day, the ending (stay upside down)
    What happened: the man in the scarf drugged the player and carried Ilona to the Kestrel, where someone else was waiting.
+   The man is Rask, who owns the Kestrel and was paid for losing her. The other is Hagen, the second officer at the door.
    He took her keys, brought the player home, left her phone there and tore the page from the calendar, so that it would
    look as if she came home and never left. In the hall the player fell against the table and pulled his scarf off.
    In the morning the player went back to Skerry House to look for her, and was home again just before the knock.
    Second rule: things can only be done in the hallway now. Everything else already happened, so reaching into it fails.
-   3, the hallway some day, is the ending. */
-const LINKS=[[2,6],[1,5],[0,4]];     // scene-to-scene links, drawn on the map once both ends are open
+   3, the hallway some day, is the ending. 19 and 3 are the only views of the future. */
+const LINKS=[[2,6],[1,5],[0,4,344],[0,8,-4],[10,14],[0,16,352],[19,3,-12]]; // scene-to-scene links, drawn on the map once both ends are open. The third number is explained in drawMap()
 const state={easy:false,notes:[],read:[],flags:{},views:{0:1},been:{0:1},scene:0};
 const F=()=>state.flags, open=w=>!!state.views[w], noted=k=>state.notes.includes(k);
 const unlock=w=>{if(!open(w)){state.views[w]=1;if(state.easy){chime(true);try{navigator.vibrate?.(40)}catch{}}}};
@@ -144,7 +163,19 @@ const LOCK=[null,
  ()=>['The same table','Cold, and nobody there.'],
  ()=>['That Friday','Two glasses, a candle. Then nothing.'],
  ()=>['Somewhere with water','I don’t remember this yet.'],
- ()=>noted('5:glass')?['My head','The floor. Someone’s shoes. It hurts too much to hold on to.']:['Nothing','There is something under here. I can’t reach it.']];
+ ()=>noted('5:glass')?['My head','The floor. Someone’s shoes. It hurts too much to hold on to.']:['Nothing','There is something under here. I can’t reach it.'],
+ ()=>['Boats','Rope and cold iron. I was there.'],
+ ()=>['The same quay','Wet boards under my knees, and a clock.'],
+ ()=>['Paint','Fresh paint, gulls, Ilona counting under her breath.'],
+ ()=>open(11)?['A radio','Somebody is saying my address out loud.']:['A red light','It comes closer. Then nothing.'],
+ ()=>['A desk','Paper everywhere. I must have stood here.'],
+ ()=>['Six o’clock','I came to fetch her. She was putting something away.'],
+ ()=>['Small stitches','Ilona, bent over something grey.'],
+ ()=>noted('12:glove')?['A chair','I can’t lift my head. They talk as if I weren’t there.']:['Drawers','One after another, in the dark.'],
+ ()=>['A door','At the end of the quay. I tried it, I think.'],
+ ()=>['Black water','A lamp, and wet footsteps on the boards.'],
+ ()=>['Warm boards','Bare feet. Somebody laughing, and knocking.'],
+ ()=>F().knock?['The same door','It hasn’t happened yet. It depends on what I say.']:['The same door','I can’t see it. I don’t think it has happened.']];
 
 // Clue: id, position, radius in metres, title, text (or a function), and optionally:
 //  act: a button; opens: a view it unlocks; seen: an effect; when: only there once this is true.
@@ -152,18 +183,38 @@ const CAL=[-1.05,1.5,-1.15], C=(id,at,r,title,text,x={})=>({id,at,r,title,text,.
 // Reaching into a memory: the player learns by trying that nothing there can be taken
 const grasp=()=>F().need&&!F().aspirin&&{label:'Take the aspirin',run(){say('Nothing','My fingers close on air. This already happened.',3800)}};
 const knowsScarf=()=>noted('1:scarf')&&(noted('5:man')||noted('7:carry'));
+// The present moves by one breath: a full page, because it matters more than a clue
+const moment=(title,lines,ok='Keep looking around')=>{$('endT').textContent=title;$('endB').innerHTML=lines.map(l=>`<p>${l}</p>`).join('');$('endOk').textContent=ok;$('end').hidden=false;$('endOk').focus()};
 const link=(label,view,msg)=>()=>({label,run(){unlock(view);travel(view>>2,msg)}});
+// That night at the marina, the hour and the red light together bring back what came next
+const aboard=()=>{if(noted('9:clock')&&noted('9:torch'))unlock(11)};
+const sewn=()=>F().aspirin&&noted('14:coat');
+// Her way of knocking, seen twice: it turns the noise behind the boathouse door into her
+const hers=()=>noted('17:rap')&&noted('18:ilona');
 const CLUES=[
  [ // 0 Hallway, now
-  C('police',[0,1.35,-2.2],.42,'The detective',()=>F().told?'He has lowered his hand. He is listening.':F().scarf?'His hand is still in the air. Mine isn’t empty any more.':'He says Ilona’s name, then the word murder. Everything stops. I reach for last night and there is nothing there. I have to try to remember.',{opens:2,
-   act:()=>F().scarf&&!F().told&&{label:'Show him the scarf',run(){
+  C('police',[0,1.35,-2.2],.42,'The detective',()=>
+   F().sent?'He is on his radio, already on his way to the car.':F().shown?(F().knock?'“Where is she?” he asks again. I know that door. I stood in front of it.':noted('15:talk')?'“Where is she?” he asks again. I was in the room when somebody said it.':'“Where is she?” he asks Hagen. They took me along that night. Somebody must have said it in front of me.'):
+   F().named?F().photo?'He is waiting for me to say something. I have something better.':'“Ten past ten,” he reads again. My word against a sergeant’s. I need something he can hold.':
+   F().told?(noted('11:radio')?'He is listening. He still believes what he was told.':'“Who was on board?” I don’t know. But a boat has to come from somewhere.'):F().scarf?'His hand is still in the air. Mine isn’t empty any more.':'He says Ilona’s name, then the word murder. Everything stops. I reach for last night and there is nothing there. I have to try to remember.',{opens:2,
+   act:()=>F().sent?link('Go with him',16,['The boathouse','This is still this morning. He hasn’t got here yet.'])()
+    :F().shown?F().knock?{label:'Tell him where she is',run(){F().sent=true;unlock(19);
+     moment('One breath',['“In the boathouse,” I say. “I was at the door this morning. I heard her, and I went home.”','The detective is already talking into his radio.','There is nobody behind him on the step any more. Down in the street, a car door closes.'])}}
+     :noted('15:talk')&&link('Remember the boathouse',16,['The boathouse','This morning. The last building before the open water. Then I gave up and went home.'])()
+    :F().named?F().photo&&!F().shown&&{label:'Show him the photograph',run(){F().shown=true;
+     moment('One breath',['He holds the photograph up to the light for a long time.','“That is the Kestrel,” I say. “Look at the date. She was already lost.”','“And that is Hagen,” he says.','He turns his back on me. “Sergeant. Where is she?”'])}}
+    :F().told?(noted('11:radio')?{label:'Ask who reported it',run(){F().named=true;
+     moment('One breath',['The detective opens his notes.','“A sergeant,” he says. “Harbour Police. He was passing. Your door was open and she was on this floor. Ten past ten.”','“Which sergeant?”','“Hagen,” he says. “He is standing behind me.”'])}}
+     :link('Remember the marina',8,['The marina','This morning. I walked here from Skerry House, looking for a boat.'])()):F().scarf&&{label:'Show him the scarf',run(){
     if(!F().boat)return say('The detective','His eyes go to it and stay there. “Whose is it?” he says. I don’t know enough to answer.',5000);
-    F().told=true;$('end').hidden=false;$('endOk').focus()}}}),
+    F().told=true;moment('One breath',['The instant moves, by one breath. The detective looks at the scarf and lowers his hand.','“She was carried onto a boat,” I say. “The Kestrel.”','“Then who was on board?” he says.'])}}}),
+  C('second',[.46,1.45,-2.85],.16,()=>F().named?'Sergeant Hagen':'The second officer',()=>F().shown?'He is looking at the street, not at us. He doesn’t answer.':F().named?'His hand has closed over the torch on his chest.':'He hasn’t looked at me once. There is a torch clipped to his chest, with a red glass.',{when:()=>!F().sent}),
   C('scarf',[.72,.05,-.84],.24,'Under the table',()=>knowsScarf()?'His scarf. I pulled it off him when I fell.':'Something pale, kicked out of sight.',
    {when:()=>!F().scarf,act:()=>knowsScarf()&&{label:'Pick up the scarf',run(){F().scarf=true;say('The scarf','Real wool, in my real hand.',3500)}}}),
-  C('calendar',CAL,.36,'The calendar',()=>open(6)?'The page is gone, but I know what it said now.':'This month has been torn away. I never tear them off early.'),
-  C('coat',[.95,1.25,-1.62],.3,'Her grey coat',()=>F().aspirin?'The pocket is empty now.':F().need?'Still on its hook. Something rattles in the pocket.':'Still on its hook. Did she go out in winter without it?',
-   {act:()=>F().need&&!F().aspirin&&{label:'Take the aspirin',run(){F().aspirin=true;unlock(7);travel(1,['The pain lets go','Our table again. For a moment the floor is where the ceiling was.'])}}}),
+  C('calendar',CAL,.36,'The calendar',()=>F().named&&noted('2:card')?'Hagen stood here three weeks ago, with the page in front of him.':open(6)?'The page is gone, but I know what it said now.':'This month has been torn away. I never tear them off early.'),
+  C('coat',[.95,1.25,-1.62],.3,'Her grey coat',()=>F().photo?'The hem hangs open. She sewed it so well.':sewn()?'The pocket is empty. The hem is stiff along one side.':F().aspirin?'The pocket is empty now.':F().need?'Still on its hook. Something rattles in the pocket.':'Still on its hook. Did she go out in winter without it?',
+   {act:()=>sewn()&&!F().photo?{label:'Unpick the hem',run(){F().photo=true;say('A photograph','The Kestrel, with fresh paint. Two men on deck: a white scarf and a police cap.',5000)}}
+    :F().need&&!F().aspirin&&{label:'Take the aspirin',run(){F().aspirin=true;unlock(7);travel(1,['The pain lets go','Our table again. For a moment the floor is where the ceiling was.'])}}}),
   C('mirror',[1.05,1.55,-.35],.34,'The mirror',()=>'Dried blood at my temple. My memories are still in there somewhere. '+(mode==='motion'?'Roll the phone to reach them.':'Slide the dial to reach them.')),
   C('keys',[.9,.88,-.55],.17,'The bowl','My keys are here, still cold from outside. Hers are gone.')],
  [ // 1 Hallway, that night
@@ -177,8 +228,10 @@ const CLUES=[
   C('pocket',[.22,.95,-1.38],.15,'Her pocket','Aspirin, in the grey coat. I wonder if it is still in that pocket.',{when:()=>F().need,act:grasp,seen(){if(!F().pocket)rattle();F().pocket=true}}),
   C('ilona',[.12,1.55,-1.6],.24,'Ilona','Late as usual, and laughing about it.'),
   C('calendar',CAL,.36,'The calendar','One Friday is ringed in red. Dinner at Skerry House. That is where I asked her to marry me.',{act:link('Remember Skerry House',6,['Skerry House','A year before. Summer, and the ring in my pocket all day.'])}),
+  C('card',[.85,.89,-.34],.1,'A visiting card','Sergeant Hagen, Harbour Police. Ilona had something to report. He stood here to write it down, and looked at everything on the walls.'),
   C('mirror',[1.05,1.55,-.35],.34,'The mirror','I look happy. I look like someone else.')],
- [ C('her',[0,1.4,-1.75],.4,'Ilona','She has lost her keys again.')], // 3 Hallway, some day
+ [ C('her',[0,1.4,-1.75],.4,'Ilona','She has lost her keys again.',{seen(){
+  if(!F().home){F().home=true;setTimeout(()=>moment('Three knocks',['“I knocked,” she says. “Three times.”','“I heard you,” I say.'],'Stay a while'),4500)}}})], // 3 Hallway, some day
  [ // 4 Dinner, now
   C('ring',[-.06,.79,-.86],.12,'Her ring','Left on the table. She never takes it off.',{opens:5}),
   C('glass',[.24,.83,-.7],.12,'My glass','White grains, dried at the bottom. That isn’t sugar.'),
@@ -196,8 +249,57 @@ const CLUES=[
   C('window',[.85,1.5,-3.1],.6,'The jetty','Summer. We stayed until they put the chairs up.')],
  [ // 7 Dinner, after the glass
   C('carry',[-1.0,1.2,-2.2],.42,'The white scarf','He is carrying her out. Her hand is gripping his sleeve. She is alive.'),
+  C('ring',[-.06,.79,-.86],.12,'Her ring','Already on the table, next to my hand. She took it off herself.'),
   C('glass',[.24,.8,-.7],.13,'My glass','Knocked over. So this is where I lost the night.'),
-  C('boat',[.95,1.4,-3.1],.42,'The boat','Lights on now, and a name on the stern: Kestrel. He is still in here. So who lit them?',{seen(){F().boat=true}})]];
+  C('boat',[.95,1.4,-3.1],.42,'The boat','Lights on now, and a name on the stern: Kestrel. He is still in here. So who lit them?',{seen(){F().boat=true}})],
+ [ // 8 Marina, this morning
+  C('board',[1.5,1.6,-1.75],.45,'The harbour board','Kestrel, owner Rask. Struck out: lost with all her gear, the second of October. But I saw her last night.',{opens:10}),
+  C('clock',[-1.25,2.55,-2.5],.36,'The harbour clock','Ten to nine. I looked up at this clock last night, too.',{opens:9}),
+  C('berth',[.3,0,-2.9],.6,'An empty berth','Nobody is supposed to use this one. The ropes are wet.')],
+ [ // 9 Marina, that night
+  C('clock',[-1.25,2.55,-2.5],.36,'The harbour clock','Five past ten. My knees won’t hold me.',{seen:aboard}),
+  C('torch',[-.95,1.3,-3.6],.4,'On deck','Somebody with a red light on his chest. I can’t see a face.',{seen:aboard}),
+  C('man',[.85,1.35,-1.5],.36,'The white scarf','He has me by the collar. He is talking to the red light, not to me.'),
+  C('cabin',[.42,1.02,-3.2],.24,'The cabin window','Ilona’s hand, flat against the glass.')],
+ [ // 10 Marina, that autumn
+  C('ilona',[.75,1.4,-1.6],.38,'Ilona',()=>F().named?'She took a photograph of a boat that isn’t there, with two men on it. I never asked what she did with it.':'She counts the boats for the harbour office. “They were paid for that one,” she says. “It’s supposed to be at the bottom.” She lifts her camera.',
+   {act:()=>F().named&&link('Follow her to her office',14,['Her office','Two weeks before. She hasn’t heard me come in.'])()}),
+  C('deck',[-.95,1.2,-3.6],.42,'On deck','Two men, close together. They stop talking when they see the camera.'),
+  C('board',[1.5,1.6,-1.75],.4,'The harbour board','Kestrel is already struck out. She is right there, with fresh paint over half her name.')],
+ [ // 11 Marina, five minutes later
+  C('radio',[0,1.5,-1.55],.4,'The red light','A police cap. A red torch on his chest. He tells his radio my address, then Ilona’s name, then the word murder.'),
+  C('clock',[-1.25,2.55,-2.5],.36,'The harbour clock','Ten past ten. I haven’t been home yet.'),
+  C('boat',[1.0,.7,-3.3],.45,'The Kestrel','Dark again, and casting off. The cabin is empty.')],
+ [ // 12 Office, this morning
+  C('drawers',[-1.35,.8,-2.5],.42,'The filing cabinet','Every drawer pulled out. The lock isn’t broken. They had her keys.'),
+  C('tin',[.5,.83,-1.45],.15,'Her sewing tin','They went through everything else. Needles, and a reel of grey thread.'),
+  C('glove',[1.0,.04,-1.15],.26,'A glove','Mine, under the visitor’s chair. I wasn’t wearing gloves this morning.',{opens:15})],
+ [ // 13 Office, that evening
+  C('ilona',[-.4,1.45,-2.3],.27,'Ilona','“Won’t you be cold?” I ask. “I left the grey one at home,” she says. “On purpose.”'),
+  C('cabinet',[-1.35,.8,-2.75],.3,'The filing cabinet','She locks it and drops the keys in her bag. She tries the handle twice.',{opens:12}),
+  C('window',[1.1,1.6,-3.2],.45,'The harbour','Dark already. One boat out there without lights.')],
+ [ // 14 Office, two weeks before
+  C('coat',[.05,.82,-1.42],.26,'Her grey coat','Inside out on the desk. She is closing the hem with small stitches. There is something flat inside.'),
+  C('ilona',[0,1.25,-2.15],.24,'Ilona','“I told the police about the boat,” she says. “Nobody has called.” She doesn’t look up.'),
+  C('diary',[-.62,.79,-1.4],.17,'Her desk diary','That Friday, six o’clock: my name, and two small glasses drawn next to it.',{opens:13})],
+ [ // 15 Office, late that night
+  C('talk',[-1.1,1.35,-2.2],.4,'The white scarf','“It isn’t here,” he says. “Then she stays in the boathouse until she tells us,” says the red light.'),
+  C('hagen',[.72,1.4,-2.1],.34,'The red light','He lifts the lid of her sewing tin, looks inside, and puts it back.')],
+ [ // 16 Boathouse, this morning
+  C('lock',[0,1.16,-2.5],.15,'A padlock','New, on a door this old. The scratches around it are fresh.',{opens:17}),
+  C('mark',[.93,1.4,-2.55],.2,'A mark on the post','A small boat, cut with a knife, and an I for Ilona. I made that, some summer.',{opens:18}),
+  C('door',[-.38,.75,-2.55],.3,'The door',()=>hers()?'Three soft knocks. A pause. Three again. That was never a boat.':'Something soft, again and again, against the wood. I told myself it was a boat.',{seen(){if(hers())F().knock=true}})],
+ [ // 17 Boathouse, that night
+  C('rap',[-.5,1.45,-2.45],.3,'Ilona','She looks back at me. Her knuckles touch the door frame, three times. He thinks she is holding on.',{seen(){if(!F().rap)knock(.14,.42);F().rap=true}}),
+  C('man',[.62,1.4,-2.9],.26,'The white scarf','He has her by the arm. A new padlock hangs open from his finger.'),
+  C('kestrel',[.06,1.1,-4.3],.3,'Inside','The Kestrel, with her lamps lit. This is where you keep a boat that has sunk.')],
+ [ // 18 Boathouse, an old summer
+  C('ilona',[-.3,1.45,-2.05],.36,'Ilona','No keys, as usual. She knocks, although there is nobody inside. Three times, the way she always does.'),
+  C('mark',[.93,1.4,-2.55],.2,'A mark on the post','Still white. I cut it while she went through her pockets.')],
+ [ // 19 Boathouse, an hour from now
+  C('door',[.1,1.15,-2.5],.36,'The door','Three knocks, from the inside.',{act:()=>({label:'Open the door',run(){unlock(3);travel(0,['Some day','Three knocks.']);setTimeout(()=>knock(.32,.4),900)}})}),
+  C('police',[-1.05,1.45,-1.85],.36,'The detective','He has cut the lock. He steps aside and leaves the door to me.'),
+  C('lock',[.32,.05,-1.8],.2,'The padlock','On the ground. It was so small.')]];
 // Hints: [still relevant while, a nudge, the plain answer]. The first relevant one is used, and only when asked for.
 const HINTS=[
  [()=>!state.been[2],'I should take a look at myself.','Look at the detective, then in the mirror on the right-hand wall. Then turn the phone to the right.'],
@@ -211,7 +313,27 @@ const HINTS=[
  [()=>!noted('1:scarf'),'He was in my house that night.','In the hallway, turn left and look at the floor by the door.'],
  [()=>!F().scarf,'He went home without something. Where is it now?','Hold the phone upright in the hallway and look at the floor by the table. It helps to have seen the man who wore it.'],
  [()=>!F().told,'Who needs to see what I found?','Show the scarf to the detective.'],
- [()=>true,'That is as far as this prototype goes.','That is as far as this prototype goes.']];
+ [()=>!open(8),'A boat has to come from somewhere.','In the hallway now, look at the detective and remember the marina.'],
+ [()=>!open(9),'What time is it? What time was it?','At the marina, hold the phone upright and look up at the clock. Then turn the phone to the left.'],
+ [()=>!open(11),'What did I see on that quay, and when?','At the marina, turn left. Look at the clock and at the red light on the boat.'],
+ [()=>!noted('11:radio'),'He came closer. I can’t have been standing up straight.','At the marina, turn the phone upside down and look at the man in front of you.'],
+ [()=>!F().named,'Somebody told the police before I was even home.','In the hallway, hold the phone upright and ask the detective who reported it.'],
+ [()=>!open(14),'It is his word against mine. Who else was counting the boats?','At the marina, look at the harbour board with the phone upright. Then turn it to the right, look at Ilona and follow her to her office.'],
+ [()=>!noted('14:coat'),'Ilona never mends anything.','In her office, turn right to two weeks before and look at what is on the desk.'],
+ [()=>!F().photo,'It never left its hook.','In the hallway, hold the phone upright, look at the grey coat and unpick the hem.'],
+ [()=>!F().shown,'Now I have something he can hold.','Show the photograph to the detective.'],
+ [()=>!open(13),'What was she doing on Friday, before dinner?','In her office, turn right and look at the diary on the desk.'],
+ [()=>!open(12),'She locked something that evening. Is it still locked?','In her office, turn left and look at the filing cabinet.'],
+ [()=>!open(15),'I have been in this room more often than I remember.','In her office, hold the phone upright and look at the floor by the visitor’s chair.'],
+ [()=>!noted('15:talk'),'They talked in front of me.','In her office, turn the phone upside down and look at the man in the white scarf.'],
+ [()=>!open(16),'They named a place. Who is asking for it?','In the hallway now, look at the detective and remember the boathouse.'],
+ [()=>!noted('17:rap'),'Who puts a new lock on an old door?','At the boathouse, hold the phone upright and look at the padlock. Then turn the phone to the left and look at Ilona.'],
+ [()=>!noted('18:ilona'),'I have been here before, in better weather.','At the boathouse, hold the phone upright and look at the mark on the post to the right of the door. Then turn the phone to the right and look at Ilona.'],
+ [()=>!F().knock,'What did I hear this morning?','At the boathouse, hold the phone upright and look at the lower left half of the door again.'],
+ [()=>!F().sent,'I know where she is. Who needs to know?','In the hallway, hold the phone upright and tell the detective where she is.'],
+ [()=>!open(3),'He is on his way. It hasn’t happened yet.','Go to the boathouse, turn the phone upside down, look at the door and open it.'],
+ [()=>!F().home,'Somebody is at the door.','In the hallway, hold the phone upside down and look at the door.'],
+ [()=>true,'She is home.','She is home. There is nothing left to find.']];
 
 /* ---------- Geometry: primitives baked into one vertex list per world ---------- */
 // Vertex: position 3, normal 3, face uv + size 4 (used for engraved edges), albedo 1, kind 1.
@@ -230,6 +352,9 @@ function box(x,y,z,w,h,d,c=.5,k=0,ry=0,rz=0){
   for(const[a,b]of q){const p=[0,0,0];p[ax]=sg*s[ax]/2;p[u]=(a-.5)*s[u];p[v]=(b-.5)*s[v];const r=rot(p);put([r[0]+x,r[1]+y,r[2]+z],rot(n),[a*s[u],b*s[v],s[u],s[v]],c,k)}}
 }
 // Tapered round limb from p to q; used for bodies, cups, rings, clock hands.
+function quad(a,b,d,e,out,c=.5,k=0){ // corners in order; the normal is turned to the side of out
+ let n=norm(cross(sub(b,a),sub(e,a)));if(dot(n,out)<0)n=n.map(x=>-x);const w=Math.hypot(...sub(b,a)),h=Math.hypot(...sub(e,a));
+ for(const[p,x,y]of[[a,0,0],[b,w,0],[d,w,h],[a,0,0],[d,w,h],[e,0,h]])put(p,n,[x,y,w,h],c,k)}
 function limb(p,q,r1,r2,c=.5,k=0,N=12){
  const d=norm(sub(q,p)),a=norm(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),b=cross(d,a);
  for(let i=0;i<N;i++){const f=j=>{const t=j/N*6.28318;return a.map((x,m)=>x*Math.cos(t)+b[m]*Math.sin(t))},n0=f(i),n1=f(i+1);
@@ -253,13 +378,15 @@ function fig(x,z,ry,o){
  for(const g of[-.1,.1]){if(o.sit){limb(T(g,.53,0),T(g,.52,.4),.09,.075,o.leg??.2);limb(T(g,.52,.4),T(g,.06,.42),.07,.05,o.leg??.2)}else limb(T(g,.06,0),T(g,.9,0),.06,.09,o.leg??.2);ball(...T(g,.05,o.sit?.47:.05),.055,.05,.08,.1)}
  if(!o.sit)limb(U(0,o.hem??.75,0),U(0,1.02,0),o.flare??.2,.16,col);
  limb(U(0,.94,0),U(0,1.4,0),.155,.17,col);limb(U(-.15,1.4,0),U(.15,1.4,0),.085,.085,col);ball(...U(-.16,1.4,0),.085,.085,.085,col);ball(...U(.16,1.4,0),.085,.085,.085,col);
- limb(U(0,1.4,0),U(0,1.56,.01),.055,.05,.9);ball(...U(0,1.66,.02),.095,.125,.1,.95);ball(...U(0,1.64,.12),.016,.022,.018,.9);
+ const face=o.face??.95;                 // lower for somebody whose face is in the dark
+ limb(U(0,1.4,0),U(0,1.56,.01),.055,.05,face-.05);ball(...U(0,1.66,.02),.095,.125,.1,face);ball(...U(0,1.64,.12),.016,.022,.018,face-.05);
  for(const g of[-.037,.037])ball(...U(g,1.68,.112),.011,.014,.011,.03);
  for(const g of[-1,1])limb(U(0,1.6-(o.smile?.008:0),.114),U(g*(o.smile?.036:.025),1.6+(o.smile?.01:0),.108),.006,.005,.2); // mouth
  ball(...U(0,1.7,-.025),.108,.115,.105,o.hair);ball(...U(0,1.76,.03),.095,.045,.085,o.hair);
  if(o.long)limb(U(0,1.7,-.05),U(0,1.36,-.08),.1,.12,o.hair);
  if(o.scarf){limb(U(0,1.43,.01),U(0,1.53,.01),.115,.085,1);limb(U(.06,1.45,.12),U(.09,1.08,.17),.04,.05,1)}
  if(o.cap){limb(U(0,1.76,.02),U(0,1.85,.02),.105,.13,.12);limb(U(0,1.755,.05),U(0,1.775,.05),.14,.14,.05)}
+ if(o.torch){limb(U(.1,1.34,.17),U(.1,1.43,.18),.02,.028,.15);ball(...U(.1,1.44,.195),o.torch,o.torch,.02,5,4)}
  for(const[g,A]of[[-1,o.right],[1,o.left]])if(A)arm(U(g*.2,1.38,0),U(...A[0]),U(...A[1]),col);
  return U;
 }
@@ -274,14 +401,34 @@ function cloth(path,w,c=1){
   let n=norm(cross(sub(e,a),sub(b,a)));if(n[1]<0)n=n.map(x=>-x);const col=(i>3&&i<6)||(i>N-7&&i<N-4)?.35:c;for(const v of[a,b,d,a,d,e])put(v,n,NOEDGE,col,0)}
  for(const t of[0,1])for(let j=0;j<=8;j++){const a=P(t,j/8-.5),b=P(t?.96:.04,j/8-.5);limb(a,[a[0]+(a[0]-b[0])*1.1,.012,a[2]+(a[2]-b[2])*1.1],.004,.003,c)}
 }
+// Block letters for signs and names, centred on x,y,z and turned by ry
+const FONT={K:'101101110101101',E:'111100110100111',S:'111100111001111',T:'111010010010010',R:'110101110101101',L:'100100100100111',O:'111101101101111',I:'111010010010111'};
+function letters(str,x,y,z,h,c,k=3,ry=0){const u=h/5,cy=Math.cos(ry),sy=Math.sin(ry);[...str].forEach((ch,i)=>[...FONT[ch]].forEach((b,j)=>{if(b==='1'){const a=(i*4+j%3-(str.length*4-2)/2)*u;box(x+a*cy,y+(2-Math.floor(j/3))*u,z-a*sy,u*1.02,u*1.02,.006,c,k,ry)}}))}
+// The Kestrel. x,y,z: middle of the waterline. Bow along local +x. lit: cabin lights; paint: half the name painted over
+function kestrel(x,y,z,ry,{lit=0,paint=0}={}){
+ const c=Math.cos(ry),s=Math.sin(ry),T=(a,b,d)=>[x+a*c+d*s,y+b,z-a*s+d*c],D=(a,b,d)=>sub(T(a,b,d),[x,y,z]),B=(a,b,d,w,h,e,col,k)=>box(...T(a,b,d),w,h,e,col,k,ry);
+ const H=[[-2.9,.82,.62],[-1.6,1,.58],[.4,1,.62],[1.8,.68,.76],[2.9,.05,.98]];   // along, half beam, height of the side
+ for(let i=0;i<4;i++){const[a,p,h]=H[i],[b,q,g]=H[i+1];for(const m of[-1,1]){
+   quad(T(a,-.3,m*p*.6),T(b,-.3,m*q*.6),T(b,g*.7,m*q*.97),T(a,h*.7,m*p*.97),D(0,0,m),.3);quad(T(a,h*.7,m*p*.97),T(b,g*.7,m*q*.97),T(b,g,m*q),T(a,h,m*p),D(0,0,m),.85);
+   quad(T(a,h,m*p*.93),T(b,g,m*q*.93),T(b,g-.14,m*q*.93),T(a,h-.14,m*p*.93),D(0,0,-m),.5);limb(T(a,h,m*p),T(b,g,m*q),.03,.03,.6)}
+  quad(T(a,h-.14,-p*.95),T(b,g-.14,-q*.95),T(b,g-.14,q*.95),T(a,h-.14,p*.95),[0,1,0],.55)}
+ quad(T(-2.9,-.3,-.5),T(-2.9,-.3,.5),T(-2.9,.62,.82),T(-2.9,.62,-.82),D(-1,0,0),.35);limb(T(-2.9,.62,-.82),T(-2.9,.62,.82),.03,.03,.6);
+ B(0,1.05,0,1.7,1.15,1.15,.62);B(0,1.66,0,1.95,.07,1.35,.4);
+ for(const m of[-1,1])for(const a of[-.55,0,.55])B(a,1.27,m*.58,.4,.36,.02,lit?1:.06,3);
+ B(-.86,1.0,0,.02,1,.5,.35);
+ B(0,.88,.585,1.3,.22,.02,.12,3);letters('KESTREL',...T(0,.88,.6),.13,.95,3,ry);if(paint)B(.3,.88,.61,.72,.24,.01,.62);
+ B(-2.92,.38,0,.02,.24,1.25,.1,3);letters('KESTREL',...T(-2.935,.38,0),.15,.95,3,ry-Math.PI/2);
+ limb(T(.55,1.7,0),T(.55,3.1,0),.035,.02,.5);ball(...T(.55,3.12,0),.04,.04,.04,lit?1:.2,lit?4:0);limb(T(.55,2.9,0),T(2.8,1,0),.006,.006,.4);
+}
 const glass=(x,z,full)=>{const y=.77;limb([x,y,z],[x,y+.006,z],.035,.035,.8);limb([x,y,z],[x,y+.07,z],.005,.005,.8);limb([x,y+.07,z],[x,y+.17,z],.018,.04,.85);if(full)limb([x,y+.171,z],[x,y+.172,z],.034,.034,1,4)};
 const chair=(x,z,ry)=>{const c=Math.cos(ry),s=Math.sin(ry),b=(a,y,d,w,h,e,k)=>box(x+a*c+d*s,y,z-a*s+d*c,w,h,e,k,0,ry);b(0,.46,0,.42,.05,.42,.5);for(const g of[-.18,.18]){b(g,.22,.18,.04,.44,.04,.4);b(g,.48,-.19,.04,.95,.04,.4)}b(0,.86,-.19,.4,.12,.03,.5);b(0,.66,-.19,.4,.05,.03,.5)};
 
-// Extra meshes: 8 = view 2 with the aspirin showing, 9 = view 0 without the scarf, 10 = view 0 with the detective's hand lowered
-const VARIANT={8:2,9:0,10:0};
-const meshFor=i=>{const f=state.flags;return i===2&&f.need?8:i===0&&f.told?10:i===0&&f.scarf?9:i};
-function hallway(t,v){
- const pills=v===8;
+// Extra meshes for views whose contents change. They are numbered after the last view, in this order.
+// stage counts what has been done in the hallway now: 1 scarf picked up, 2 scarf shown, 3 Hagen named, 4 photograph shown, 5 the detective knows where she is.
+const EXTRA=[{of:2,pills:1},{of:0,stage:1},{of:0,stage:2},{of:0,stage:3},{of:0,stage:4},{of:0,stage:5}];
+const stage=()=>{const f=state.flags;return f.sent?5:f.shown?4:f.named?3:f.told?2:f.scarf?1:0};
+const meshFor=i=>{const x=i===2&&state.flags.need?EXTRA.findIndex(e=>e.pills):i===0&&stage()?EXTRA.findIndex(e=>e.stage===stage()):-1;return x<0?i:W.length+x};
+function hallway(t,{pills,stage=0}){
  // Narrow hall, front door straight ahead
  box(0,-.05,.1,2.3,.1,5.1,.5,2);box(0,2.5,.1,2.3,.1,5.1,.6);for(const g of[-1,1]){box(g*1.15,1.22,.1,.1,2.5,5.1,.62);box(g*1.09,.5,.1,.02,1,5.1,.42);box(g*1.08,1.01,.1,.04,.05,5.1,.7);box(g*1.085,.07,.1,.03,.14,5.1,.7)}
  for(const g of[-1,1])box(g*.83,1.22,-2.45,.66,2.5,.1,.62);box(0,2.3,-2.45,1,.4,.1,.62);for(const g of[-1,1])box(g*.53,1.05,-2.39,.08,2.1,.06,.8);box(0,2.12,-2.39,1.14,.08,.06,.8);
@@ -313,16 +460,21 @@ function hallway(t,v){
  if(t===1){box(.72,.2,-.45,.36,.38,.05,.5);box(.72,.4,-.2,.05,.34,.6,.55,0,0,.2);shade(.72,.3,-.3,.36,.4,.5);ball(.69,.57,-.3,.035,.018,.07,1,4);ball(.68,.5,-.27,.012,.05,.014,1,4)}
  else{box(.92,.81,-.4,.3,.04,.8,.55);for(const z of[-.76,-.04])for(const x of[.8,1.04])box(x,.4,z,.035,.8,.035,.45);box(.92,.72,-.4,.26,.12,.74,.45);shade(.92,.8,-.4,.3,.05,.8);
   limb([.9,.83,-.55],[.9,.89,-.55],.05,.1,.95);limb([.9,.892,-.55],[.9,.893,-.55],.085,.085,.25);if(t===0){box(.88,.9,-.53,.06,.01,.02,1,0,.6);ball(.92,.9,-.58,.02,.008,.02,1)}
+  if(t===2){box(.85,.885,-.34,.004,.075,.12,1,3,.35);for(const y of[.9,.88])box(.845,y,-.342,.004,.008,.08,.2,3,.35)} // the visiting card
   if(t>1){limb([.95,.83,-.15],[.95,1.03,-.15],.045,.035,.9);for(const[a,b]of[[-.05,.05],[.03,-.06],[.0,.09],[-.03,-.02]]){limb([.95,1.02,-.15],[.93+a,1.25,-.15+b],.005,.005,.3);ball(.93+a,1.27,-.15+b,.04,.035,.04,1,4)}}}
  // Who and what is there
- if(t===0){fig(0,-2.15,0,{coat:.32,hem:.35,flare:.24,hair:.15,right:v===10?DOWN(-1):[[-.3,1.2,.14],[-.17,1.42,.36]],left:[[.26,1.14,.08],[.12,1.18,.3]]});
-  if(v!==9&&v!==10)cloth([[1.0,-.45],[.84,-.72],[.66,-.72],[.56,-.95],[.36,-.92]],.16); // scarf under the table
-  box(.1,1.2,-1.83,.09,.11,.015,1,3);box(.1,1.2,-1.82,.035,.045,.01,1,4);
-  fig(.36,-3.0,-.2,{coat:.14,hair:.1,cap:1,left:DOWN(1),right:DOWN(-1)});shade(0,.95,-2.15,.36,1.5,.26)}
+ if(t===0&&stage===5){const U=fig(-.12,-2.3,1.5,{coat:.32,hem:.35,flare:.24,hair:.15,left:DOWN(1),right:[[-.27,1.26,.14],[-.12,1.52,.21]]});limb(U(-.1,1.48,.22),U(-.1,1.62,.21),.028,.028,.08);limb(U(-.11,1.62,.21),U(-.12,1.78,.21),.005,.004,.3)}
+ else if(t===0&&stage===4){const U=fig(-.06,-2.15,2.75,{coat:.32,hem:.35,flare:.24,hair:.15,right:[[-.28,1.18,.14],[-.2,1.4,.4]],left:DOWN(1)});box(...U(-.2,1.5,.43),.15,.12,.01,1,3,2.75)}
+ else if(t===0)fig(0,-2.15,0,{coat:.32,hem:.35,flare:.24,hair:.15,right:stage>2?[[-.27,1.12,.12],[-.1,1.18,.33]]:stage>1?DOWN(-1):[[-.3,1.2,.14],[-.17,1.42,.36]],left:[[.26,1.14,.08],[.12,1.18,.3]]});
+ if(t===0){
+  if(!stage)cloth([[1.0,-.45],[.84,-.72],[.66,-.72],[.56,-.95],[.36,-.92]],.16); // scarf under the table
+  if(stage===3){box(0,1.25,-1.79,.17,.2,.012,.95,3);for(let i=0;i<5;i++)box(0,1.31-i*.028,-1.782,.12,.006,.004,.25,3)} // his notes
+  else if(stage<3){box(.1,1.2,-1.83,.09,.11,.015,1,3);box(.1,1.2,-1.82,.035,.045,.01,1,4)}
+  if(stage<5)fig(.36,-3.0,stage>3?1.15:-.2,{coat:.14,hair:.1,cap:1,torch:.026,left:stage===3?[[.27,1.16,.1],[.13,1.36,.24]]:DOWN(1),right:DOWN(-1)});shade(0,.95,-2.15,.36,1.5,.26)}
  if(t===1){cloth([[-.62,-1.5],[-.4,-1.38],[-.22,-1.62],[-.02,-1.42],[.1,-1.55]],.17);
   box(.38,.025,-1.1,.09,.018,.18,.1,0,.5);box(.38,.036,-1.1,.075,.004,.155,1,3,.5)}
  if(t===2){fig(.12,-1.62,.05,{smile:1,coat:.88,hem:.4,flare:.27,hair:.22,long:1,leg:.3,left:[[.3,1.16,-.02],[.2,.98,.19]],right:[[-.32,1.2,.05],[-.3,1.45,.16]]});box(.21,.88,-1.375,.17,.14,.025,.62);box(.21,.955,-1.375,.18,.02,.035,.2);if(pills){box(.2,1.0,-1.385,.1,.09,.03,1,3);box(.2,1.0,-1.367,.016,.055,.004,1,4);box(.2,1.0,-1.367,.055,.016,.004,1,4);}shade(.12,.9,-1.62,.4,1.5,.35)}
- if(t===3){fig(0,-1.8,0,{smile:1,coat:.95,hem:.42,flare:.26,hair:.22,long:1,leg:.3,left:DOWN(1),right:[[-.3,1.18,.12],[-.2,1.4,.3]]});shade(0,.9,-1.8,.4,1.5,.35)}
+ if(t===3){fig(0,-1.8,0,{smile:1,coat:.95,hem:.42,flare:.26,hair:.22,long:1,leg:.3,left:DOWN(1),right:[[-.3,1.18,.12],[-.2,1.4,.3]]});ball(.25,.845,-1.695,.014,.014,.014,3,4);shade(0,.9,-1.8,.4,1.5,.35)}
 }
 
 function dinner(t){
@@ -345,7 +497,7 @@ function dinner(t){
  const plate=(x,z)=>{limb([x,.772,z],[x,.782,z],.1,.13,1,0,22);limb([x,.783,z],[x,.784,z],.085,.085,.7,0,22)};plate(-.08,-.66);plate(0,-1.32);
  for(const[z,g]of[[-.66,1],[-1.32,-1]]){box(-.26*g-.02,.775,z,.012,.006,.16,.3);box(.12*g,.775,z,.012,.006,.16,.3)}
  limb([-.2,.77,-.98],[-.2,.84,-.98],.045,.02,.5);limb([-.2,.84,-.98],[-.2,.98-(t?0:.09),-.98],.014,.014,1);if(t)limb([-.2,.99,-.98],[-.2,1.05,-.98],.013,0,1,3);
- if(t===3){limb([.17,.8,-.72],[.27,.81,-.68],.02,.042,.85);limb([.08,.775,-.74],[.17,.795,-.72],.005,.005,.85);limb([.32,.771,-.66],[.32,.773,-.66],.09,.09,1,4,16);limb([.39,.771,-.75],[.39,.773,-.75],.045,.045,1,4,12)}
+ if(t===3){limb([.17,.8,-.72],[.27,.81,-.68],.02,.042,.85);limb([.08,.775,-.74],[.17,.795,-.72],.005,.005,.85);for(let i=0;i<14;i++){const a=i*.4488;ball(-.06+Math.cos(a)*.026,.778,-.86+Math.sin(a)*.026,.006,.006,.006,1,3)}ball(-.06,.787,-.832,.011,.011,.011,1,4);limb([.32,.771,-.66],[.32,.773,-.66],.09,.09,1,4,16);limb([.39,.771,-.75],[.39,.773,-.75],.045,.045,1,4,12)}
  else{glass(.24,-.7,t>0);if(t===0){for(let i=0;i<14;i++){const a=i*.4488;ball(-.06+Math.cos(a)*.026,.778,-.86+Math.sin(a)*.026,.006,.006,.006,1,3)}ball(-.06,.787,-.832,.011,.011,.011,1,4);limb([.24,.845,-.7],[.24,.852,-.7],.021,.022,1,3)}}
  glass(-.24,-1.22,t>0);
  if(t===0){chair(1.75,-1.9,.4);box(1.72,.98,-1.9,.42,.05,.42,.5,0,.4);for(const g of[-.17,.17])box(1.72+g,1.2,-1.88,.04,.42,.04,.4,0,.4); // stacked chairs
@@ -366,7 +518,113 @@ function dinner(t){
   limb(U(-.42,1.22,.34),U(.12,1.12,.36),.14,.15,.9);limb(U(.12,1.12,.36),U(.5,1.22,.34),.1,.08,.9);limb(U(.5,1.22,.34),U(.66,.82,.32),.06,.045,.9);ball(...U(.67,.78,.32),.05,.05,.08,.1);
   ball(...U(-.6,1.26,.32),.11,.1,.1,.95);ball(...U(-.63,1.23,.3),.115,.11,.11,.22);limb(U(-.66,1.22,.28),U(-.72,.88,.26),.09,.05,.22);arm(U(-.36,1.25,.26),U(-.34,1.42,.05),U(-.22,1.2,-.1),.9);shade(-1,1,-2.3,.4,1.6,.35)}
 }
-function build(w){V=[];S=[];w in VARIANT?hallway(VARIANT[w],w):(w<4?hallway:dinner)(w%4);return{v:new Float32Array(V),s:S}}
+// A quay with one berth. The player stands with a shed behind him and the water in front.
+function marina(t){
+ const night=t===1||t===3,sky=[.5,.06,.95,.1][t],sea=[.3,.13,.68,.18][t];
+ box(0,5,-4,28,13,22,sky,3);box(0,-.55,-8,27.8,.1,13,sea,3);
+ for(let i=0;i<46;i++){const z=-3-(i*i%97)/9,x=(i*61%200)/100-1;box(x*(3-z*.5),-.49,z,.5+(i%5)*.16,.004,.02,night?.42:1,3)}
+ for(let i=0;i<9;i++)box(-12+i*3,.35+(i*7%4)*.16,-14.6,3.1,1.2+(i*7%4)*.35,.1,sky*.6,3);       // the far shore
+ if(night)for(let i=0;i<7;i++)box(-9+i*3.1,.35+(i%3)*.12,-14.5,.07,.07,.02,.9,3);
+ box(0,-.1,.4,12,.2,5.2,.5,2);box(0,-.02,-2.15,12,.2,.14,.7);box(0,-.4,-2.2,12,.5,.05,.25);for(let i=-4;i<5;i++)limb([i*1.35,-.6,-2.26],[i*1.35,.32,-2.26],.07,.07,.35);
+ box(0,1.6,2.7,12,3.4,.1,.45,1);box(-1.2,1.05,2.63,1,2.1,.04,.3);box(1.5,1.6,2.63,.8,.6,.03,night?.1:.8,3);
+ for(const x of[-.8,1.35]){limb([x,0,-1.85],[x,.32,-1.85],.09,.075,.25);limb([x,.32,-1.85],[x,.37,-1.85],.13,.12,.3)}
+ for(const[x,z,h]of[[2.2,-.2,.4],[2.25,.45,.4],[2.2,.1,.8]])box(x,h-.2,z,.6,.38,.55,.5); // fish boxes
+ // Clock post with the quay lamp
+ limb([-1.25,0,-2.6],[-1.25,2.95,-2.6],.055,.045,.3);limb([-1.25,2.55,-2.56],[-1.25,2.55,-2.5],.36,.36,.25,0,24);limb([-1.25,2.55,-2.5],[-1.25,2.55,-2.49],.32,.32,1,3,24);
+ const hand=(a,l,w)=>box(-1.25+Math.sin(a)*l*.45,2.55+Math.cos(a)*l*.45,-2.48,w,l,.008,.03,3,0,-a),min=[50,5,20,10][t],hr=[8,10,15,10][t];
+ for(let i=0;i<12;i++)box(-1.25+Math.sin(i*.5236)*.275,2.55+Math.cos(i*.5236)*.275,-2.483,.014,i%3?.03:.055,.005,.1,3,0,-i*.5236);
+ hand(min/60*6.2832,.26,.018);hand((hr+min/60)/12*6.2832,.17,.028);
+ limb([-1.25,2.95,-2.6],[-.75,2.8,-2.05],.02,.02,.3);limb([-.75,2.8,-2.05],[-.75,2.68,-2.05],.04,.16,.3);ball(-.75,2.66,-2.05,.06,.06,.06,night?1:.5,3);
+ // Harbour board: a list of boats, one of them struck out
+ const R=-.85,cy=Math.cos(R),sy=Math.sin(R),on=(a,y,w,h,c,k,d=.02,rz=0)=>box(1.5+a*cy+d*sy,1.6+y,-1.75-a*sy+d*cy,w,h,.01,c,k,R,rz);
+ box(1.5,1.6,-1.75,.92,1.1,.03,.3,0,R);for(const a of[-.4,.4])limb([1.5+a*cy-.03*sy,0,-1.75-a*sy-.03*cy],[1.5+a*cy-.03*sy,2.2,-1.75-a*sy-.03*cy],.03,.03,.3);
+ on(0,.02,.84,.98,.92,3);on(0,.42,.5,.07,.2,3,.028);
+ for(const y of[.28,.18,-.14,-.24,-.34])for(const[a,w]of[[-.2,.3],[.17,.2]])on(a+(y*50%3)*.012,y,w,.035,.35,3,.028);
+ letters('KESTREL',1.5-.11*cy+.03*sy,1.62,-1.75+.11*sy+.03*cy,.09,.15,3,R);on(-.11,.02,.56,.014,1,4,.036,.04);letters('LOST',1.5+.28*cy+.03*sy,1.62,-1.75-.28*sy+.03*cy,.075,1,4,R);
+ shade(1.5,1.6,-1.75,.7,1.1,.6);
+ // The berth and who is there
+ if(t===0){for(const x of[-.8,1.35]){limb([x,.2,-1.95],[x+.12,.12,-2.3],.022,.022,.85);limb([x+.12,.12,-2.3],[x+.3,-.5,-2.5],.022,.022,.85)}}
+ else{kestrel(.5,-.45,-3.85,0,{lit:t===1,paint:t===2});if(t!==3)for(const[x,b]of[[-.8,-1.4],[1.35,2]])limb([x,.2,-1.95],[b,.2,-2.95],.02,.02,.85);
+  else for(const x of[-.8,1.35])limb([x,.05,-2.2],[x+.4,-.5,-2.7],.02,.02,.85)}
+ const rask={coat:.2,hem:.3,flare:.24,hair:.75,scarf:1};
+ if(t===1){fig(.85,-1.5,2.5,{...rask,left:[[.32,1.2,-.1],[.42,1.3,-.38]],right:DOWN(-1)});shade(.85,.9,-1.5,.36,1.6,.3);
+  fig(-.95,-3.6,.25,{coat:.07,face:.16,hair:.05,cap:1,torch:.045,left:DOWN(1),right:DOWN(-1)});
+  ball(.42,1.0,-3.22,.05,.065,.012,.25,3);for(let i=0;i<4;i++)limb([.385+i*.023,1.04,-3.22],[.375+i*.03,1.12,-3.22],.011,.009,.25,3)}
+ if(t===2){fig(.75,-1.6,-2.5,{coat:.95,hem:.42,flare:.26,hair:.22,long:1,leg:.3,left:[[.26,1.32,.2],[.06,1.62,.24]],right:[[-.26,1.32,.2],[-.06,1.62,.24]]});
+  const a=[.75+.27*Math.sin(-2.5),1.66,-1.6+.27*Math.cos(-2.5)];box(...a,.15,.1,.08,.12,0,-2.5);shade(.75,.9,-1.6,.36,1.6,.3);
+  fig(-.68,-3.6,-.9,{...rask,left:DOWN(1),right:DOWN(-1)});fig(-1.25,-3.6,.9,{coat:.14,hair:.1,cap:1,torch:.026,left:DOWN(1),right:DOWN(-1)})}
+ if(t===3){const V2=fig(0,-1.6,.12,{coat:.14,hair:.1,cap:1,torch:.034,right:[[-.27,1.26,.12],[-.13,1.52,.2]],left:DOWN(1)});
+  limb(V2(-.1,1.48,.21),V2(-.1,1.62,.2),.028,.028,.08);limb(V2(-.12,1.62,.2),V2(-.13,1.8,.2),.005,.004,.3);shade(0,.9,-1.6,.36,1.6,.3)}
+}
+// Ilona's office. The player stands in front of her desk, next to the visitor's chair.
+function office(t){
+ const night=t===1||t===3,sky=[.55,.07,.95,.1][t],sea=[.32,.14,.7,.18][t],DZ=-1.55;
+ box(0,-.05,-.5,4.5,.1,5.6,.45,2);box(0,2.75,-.5,4.5,.1,5.6,.5);for(const g of[-1,1]){box(g*2.2,1.35,-.5,.1,2.8,5.6,.6);box(g*2.14,.5,-.5,.02,1,5.6,.4);box(g*2.13,1.01,-.5,.04,.05,5.6,.65)}
+ box(0,1.35,-3.3,4.4,2.8,.1,.6);box(0,.5,-3.24,4.4,1,.02,.4);box(0,1.35,2.25,4.4,2.8,.1,.55);box(-.9,1.02,2.19,.95,2.05,.04,.35);
+ // Window over the harbour
+ box(1.1,1.85,-3.22,1.3,.85,.02,sky,3);box(1.1,1.3,-3.22,1.3,.28,.02,sea,3);box(1.1,1.45,-3.21,1.3,.05,.01,sky*.5,3);for(let i=0;i<5;i++)box(.7+(i*37%20)/24,1.2+i*.045,-3.205,.2,.007,.004,night?.5:1,3);
+ if(t===1){box(1.25,1.4,-3.2,.34,.06,.01,.02,3);box(1.2,1.45,-3.2,.14,.07,.01,.02,3)}
+ for(const x of[.44,1.1,1.76])box(x,1.7,-3.18,.05,1.2,.06,.75);for(const y of[1.13,1.72,2.3])box(1.1,y,-3.18,1.37,.05,.07,.75);box(1.1,1.1,-3.12,1.45,.04,.2,.75);
+ // Chart of the coast on the left wall
+ box(-2.13,1.75,-1.4,.02,.8,1.1,.92,3);for(let i=0;i<12;i++)box(-2.115,1.5+.18*Math.sin(i*.9)+i*.03,-.92-i*.086,.006,.022,.1,.25,3);for(const[y,z]of[[1.98,-1.1],[1.6,-1.7],[1.9,-1.55]])box(-2.115,y,z,.006,.05,.09,.45,3);
+ // Desk, lamp, diary, sewing tin
+ box(0,.745,DZ,1.6,.05,.72,.4);for(const g of[-1,1])box(g*.56,.37,DZ,.42,.7,.64,.45);for(const y of[.18,.4,.61])box(.56,y,DZ+.33,.36,.19,.02,.55);box(0,.45,DZ-.3,.75,.5,.03,.4);shade(0,.7,DZ,1.6,.12,.72);
+ limb([-.66,.77,-1.74],[-.66,.79,-1.74],.09,.08,.3);limb([-.66,.79,-1.74],[-.62,1.12,-1.74],.012,.012,.4);limb([-.62,1.17,-1.74],[-.54,1.05,-1.68],.03,.1,.35);if(t===1)ball(-.545,1.05,-1.68,.05,.04,.05,1,3);
+ box(-.62,.782,-1.4,.3,.02,.21,.95,0,.12);box(-.62,.794,-1.4,.008,.004,.2,.3,3,.12);for(const g of[-1,1])for(let i=0;i<4;i++)box(-.62+g*.075,.794,-1.46+i*.035,.1,.003,.006,.35,3,.12);
+ const lid=t===2||t===3;limb([.5,.77,-1.45],[.5,.83,-1.45],.085,.085,.8,0,20);if(!lid)limb([.5,.83,-1.45],[.5,.845,-1.45],.09,.09,.55,0,20);else limb([.5,.828,-1.45],[.5,.831,-1.45],.075,.075,.15,0,20);
+ const reel=(x,y)=>{limb([x,y,-1.42],[x,y+.045,-1.42],.02,.02,.55);for(const h of[0,.045])limb([x,y+h,-1.42],[x,y+h+.006,-1.42],.027,.027,.95)};reel(t===2?.36:.5,t===2?.77:lid?.832:.846);
+ // Filing cabinet, visitor's chair
+ const CX=-1.35;box(CX,.68,-2.98,.52,1.36,.5,.4);for(let i=0;i<4;i++){const y=.2+i*.325,o=t===0?[.38,.25,.42,.3][i]:t===3&&i===2?.3:0;box(CX,y,-2.72+o,.47,.3,.02,.55);box(CX,y+.05,-2.705+o,.12,.025,.03,.95);if(o){for(const g of[-1,1])box(CX+g*.22,y-.03,-2.72+o/2,.015,.22,o,.4);box(CX,y-.02,-2.74+o/2,.4,.2,Math.max(.05,o-.12),.85)}}
+ chair(1.25,-1.35,-.7);
+ if(t===0){for(let i=0;i<16;i++){const x=-1.7+(i*47%100)/34,z=-2.35+(i*29%100)/62;if(Math.abs(x)<.85&&z<-1.1)continue;box(x,.006+i*.0012,z,.21,.003,.29,.95,3,i*1.7);for(let k=0;k<3;k++)box(x,.009+i*.0012,z,.13,.002,.012,.45,3,i*1.7)}
+  box(.1,.775,-1.5,.21,.004,.29,.95,3,.5);box(.0,.779,-1.62,.21,.004,.29,.9,3,-.4);
+  limb([1.0,.03,-1.15],[1.1,.03,-1.2],.04,.045,.12);for(let i=0;i<4;i++)limb([1.0,.03,-1.17+i*.022],[.92,.022,-1.2+i*.036],.012,.01,.12);limb([1.03,.03,-1.12],[1.0,.024,-1.05],.013,.011,.12);limb([1.1,.03,-1.2],[1.115,.03,-1.207],.05,.05,1,4)}
+ const her={hair:.22,long:1,leg:.35};
+ if(t===1){fig(-.4,-2.3,.15,{...her,coat:.8,hem:.42,flare:.25,left:[[.27,1.14,.06],[.18,1.0,.26]],right:[[-.28,1.12,.06],[-.3,1.02,.28]]});
+  box(-.17,.9,-2.02,.26,.2,.1,.2,0,.15);limb([-.27,1,-2.02],[-.17,1.12,-2.0],.01,.01,.2);limb([-.17,1.12,-2.0],[-.07,1,-2.02],.01,.01,.2);limb([-.67,1.0,-1.98],[-.69,.93,-1.97],.012,.008,1);shade(-.4,.9,-2.3,.36,1.5,.3)}
+ if(t===2){fig(0,-2.15,0,{...her,sit:1,coat:.62,left:[[.28,1.2,.2],[.13,1.25,.5]],right:[[-.28,1.22,.2],[-.06,1.34,.44]]});shade(0,1.1,-2.15,.36,.6,.26);
+  // The coat, inside out, with its hem towards the player
+  box(.0,.79,-1.52,.62,.035,.42,.88);limb([-.28,.795,-1.6],[-.4,.79,-1.33],.05,.045,.88);limb([.26,.795,-1.6],[.33,.79,-1.36],.05,.045,.88);quad([-.33,.805,-1.31],[.31,.805,-1.31],[.34,.6,-1.165],[-.36,.6,-1.165],[0,.5,1],.88);
+  limb([-.33,.805,-1.31],[.31,.805,-1.31],.02,.02,.88);limb([-.36,.6,-1.165],[.34,.6,-1.165],.012,.012,.7);
+  box(.04,.812,-1.4,.15,.006,.11,1,3,.12);for(let i=0;i<7;i++)box(-.24+i*.03,.812,-1.4,.016,.004,.005,.15,3);limb([-.06,.83,-1.7],[-.03,.815,-1.42],.0025,.0025,.2);limb([-.03,.815,-1.42],[.0,.86,-1.4],.004,.002,1,3)}
+ if(t===3){fig(-1.12,-2.2,2.95,{coat:.2,hem:.3,flare:.24,hair:.75,scarf:1,left:[[.3,1.12,.12],[.2,1.02,.38]],right:[[-.3,1.12,.12],[-.16,1.02,.36]]});shade(-1.12,.9,-2.2,.36,1.6,.3);
+  const U=fig(.72,-2.12,-.35,{coat:.14,hair:.1,cap:1,torch:.045,right:[[-.28,1.12,.14],[-.2,1.0,.45]],left:DOWN(1)});limb(U(-.2,.93,.47),U(-.2,.945,.47),.09,.09,.55,0,20);
+  for(let i=0;i<7;i++){const x=-1.8+(i*47%100)/60,z=-1.5+(i*29%100)/90;box(x,.006+i*.0012,z,.21,.003,.29,.95,3,i*1.7)}}
+}
+// The last building on the quay, seen from in front of its door. The player never goes in.
+function boathouse(t){
+ const night=t===1||t===3,sky=[.52,.05,.95,.3][t],sea=[.32,.13,.7,.22][t],ajar=t===1,D=-2.6;
+ box(0,5,-4,28,13,22,sky,3);box(0,-.45,-4,27.8,.1,21.8,sea,3);
+ for(let i=0;i<60;i++){const a=(i*61%200)/100-1,z=2-(i*i%101)/7;if(Math.abs(a*12)<3.3)continue;box(a*12,-.39,z,.5+(i%5)*.14,.004,.02,t===1?.4:t===3?.6:1,3)}
+ for(let i=0;i<9;i++)box(-12+i*3,.3+(i*5%4)*.16,-14.6,3.1,1.1+(i*5%4)*.35,.1,sky*.6,3);
+ for(const m of[-1,1])for(let i=0;i<14;i++){const x=m*(3.3+(i*37%30)/22),z=-3.4+(i*53%60)/10;limb([x,-.4,z],[x+.05*m,.55+(i%4)*.17,z+.06],.014,.004,t===2?.6:.35)} // reeds
+ box(0,-.1,-.2,6,.2,6,.5,2);box(0,-.08,3.4,2.4,.16,1.6,.45,2);for(const m of[-1,1]){box(m*2.98,.0,-.2,.12,.12,6,.65);for(const z of[-2,0,2])limb([m*2.98,-.5,z],[m*2.98,.75,z],.06,.06,.35)}
+ // Front wall, gable and roof
+ for(const m of[-1,1])box(m*1.48,1.15,D-.05,1.44,2.5,.1,.5,1);box(0,2.3,D-.05,1.55,.22,.1,.5,1);
+ quad([-2.2,2.4,D],[2.2,2.4,D],[0,3.6,D],[0,3.6,D],[0,0,1],.48,1);
+ for(const m of[-1,1]){limb([m*2.5,2.22,D+.12],[0,3.66,D+.12],.05,.05,.75,0,6);quad([m*2.5,2.24,D+.16],[0,3.68,D+.16],[0,3.68,-9],[m*2.5,2.24,-9],[m,1,0],.3);box(m*.81,1.1,D+.03,.12,2.22,.08,.7)}box(0,2.25,D+.03,1.78,.12,.08,.7);
+ limb([.15,2.62,D],[.15,2.66,D+.42],.016,.016,.3);limb([.15,2.66,D+.42],[.15,2.54,D+.44],.03,.13,.3);ball(.15,2.52,D+.44,.05,.05,.05,ajar?1:.45,3); // lamp over the door
+ // Our mark, cut into the post on the right
+ {const x=.81,y=1.4,z=D+.075,c=t===2?1:.12;box(x-.012,y-.03,z,.06,.012,.004,c,3);box(x-.012,y-.045,z,.036,.012,.004,c,3);box(x-.012,y+.012,z,.005,.07,.004,c,3);box(x+.004,y+.01,z,.026,.006,.004,c,3,0,-.9);letters('I',x+.036,y,z,.05,c,3)}
+ // The two leaves of the door
+ const leaf=(m,ry)=>{const c=Math.cos(ry),s=Math.sin(ry),hx=m*.75,B=(a,y,d,w,h,e,col,rz=0)=>box(hx+a*c+d*s,y,D+.02-a*s+d*c,w,h,e,col,0,ry,rz);for(let i=0;i<5;i++)B(-m*(.075+i*.148),1.06,0,.142,2.1,.04,[.5,.42,.54,.46,.5][i]);for(const y of[.35,1.75])B(-m*.37,y,.03,.7,.1,.025,.65);B(-m*.37,1.05,.03,1.5,.08,.02,.6,m*1.12)};
+ if(ajar){leaf(-1,-1.95);leaf(1,1.95);for(const m of[-1,1])box(m*2.1,1.1,-6,.08,2.6,6.7,.45,1);box(0,1.4,-9.6,4.2,3.6,.1,.3,1);kestrel(.12,-.3,-6.9,Math.PI/2,{lit:1});box(0,-.06,-3.05,4,.12,.8,.4,2)}
+ else{leaf(-1,0);leaf(1,0);box(0,1.1,D-.12,1.6,2.3,.02,.05,3); /* nothing shows between the boards */box(0,1.24,D+.075,.26,.05,.02,.3)}
+ const padlock=(x,y,z,flat)=>{const P=(a,b)=>flat?[x+a,y,z-b]:[x+a,y+b,z];if(flat)box(x,y,z,.1,.035,.085,1,0,.3);else box(x,y,z,.1,.085,.035,1.4);limb(P(-.03,.03),P(-.03,.09),.009,.009,1.3);limb(P(.03,flat?.05:.03),P(.03,.09),.009,.009,1.3);limb(P(-.03,.09),P(.03,.09),.009,.009,1.3)};
+ if(t===0){padlock(0,1.14,D+.1);for(let i=0;i<4;i++)box(-.1+i*.055,1.33-(i%2)*.03,D+.07,.05,.006,.004,1,3,0,.5+i*.4)}
+ if(t===3)padlock(.32,.02,-1.8,1);
+ // Who is there
+ const her={hair:.22,long:1,leg:.35};
+ if(t===1){fig(-.42,-2.5,.12,{...her,coat:.8,hem:.42,flare:.25,right:[[-.29,1.32,.04],[-.35,1.52,.1]],left:[[.3,1.16,.0],[.4,1.06,-.12]]});shade(-.42,.9,-2.5,.32,1.6,.26);
+  fig(.62,-2.9,-.4,{coat:.2,hem:.3,flare:.24,hair:.75,scarf:1,right:[[-.34,1.16,.08],[-.52,1.08,.24]],left:[[.27,1.16,.08],[.2,1.12,.34]]});padlock(.68,1.02,-2.62);
+  box(.2,.6,3.4,1.9,.5,.6,.25);box(.2,1.0,3.5,1.2,.36,.5,.3);for(const g of[-.6,1.0])ball(g,.62,3.08,.09,.09,.03,1,3)} // the car that brought me
+ if(t===2){fig(-.34,-2.02,2.35,{...her,smile:1,coat:1,hem:.55,flare:.27,right:[[-.27,1.3,.18],[-.1,1.52,.42]],left:DOWN(1)});shade(-.34,.9,-2.02,.34,1.6,.28)}
+ if(t===3){const U=fig(-1.1,-1.85,.55,{coat:.32,hem:.35,flare:.24,hair:.15,left:DOWN(1),right:[[-.27,1.14,.08],[-.26,.98,.28]]});shade(-1.1,.9,-1.85,.34,1.6,.28);
+  const h=U(-.26,.78,.3);limb([h[0],h[1]-.1,h[2]],[h[0],h[1]+.08,h[2]],.05,.05,1,3);for(const g of[-.11,.09])limb([h[0],h[1]+g-.01,h[2]],[h[0],h[1]+g+.02,h[2]],.065,.06,.2);limb([h[0],h[1]+.1,h[2]],[h[0],h[1]+.2,h[2]],.008,.008,.3);
+  for(const m of[-1,1]){limb([.62+m*.02,.03,-1.62],[.78+m*.05,.03,-1.2],.013,.016,.3);limb([.62-m*.02,.03,-1.62],[.6-m*.015,.03,-1.72],.022,.01,.35)}} // his bolt cutters
+}
+const BUILDERS=[hallway,dinner,marina,office,boathouse];       // one per entry in SCENES
+function build(w){V=[];S=[];const x=EXTRA[w-W.length]??{of:w};BUILDERS[x.of>>2](x.of%4,x);return{v:new Float32Array(V),s:S}}
 
 /* ---------- Renderer: plain WebGL2, no libraries ---------- */
 const cv=$('view'), gl=cv.getContext('webgl2',{antialias:true});
@@ -403,7 +661,7 @@ let U={},meshes=[];
 function initGL(){
  const pr=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(x));gl.attachShader(pr,x)}
  gl.linkProgram(pr);gl.useProgram(pr);U=new Proxy({},{get:(t,k)=>t[k]??=gl.getUniformLocation(pr,k)});
- meshes=[...W,0,0,0].map((_,i)=>{const b=build(i),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,b.v,gl.STATIC_DRAW);
+ meshes=[...W,...EXTRA].map((_,i)=>{const b=build(i),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,b.v,gl.STATIC_DRAW);
   let off=0;[3,3,4,2].forEach((n,a)=>{gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,48,off);off+=n*4});
   return{vao,n:b.v.length/12,s:b.s.slice(0,MAXS)}});
  gl.enable(gl.DEPTH_TEST);
@@ -488,7 +746,7 @@ function turnHud(){
    One short tune, Ilona's, runs through the story. Each view plays it differently: whole and warm before,
    broken now, minor that night, slowed and sour after the glass. Nothing plays continuously: silence is the default. */
 const TUNE=[[7,1],[12,1],[16,2],[14,1],[12,1],[9,2],[7,1],[9,1],[12,3]]; // semitones above C, beats
-// chord and pad: a chord that swells under a phrase, and its level; sea: level of a single passing wave; bird: birdsong; beat: seconds; keep: share of notes that survive; rest: silence between phrases
+// chord and pad: a chord that swells under a phrase, and its level; sea: level of a single passing wave; tap: level of three soft knocks; bird: birdsong; beat: seconds; keep: share of notes that survive; rest: silence between phrases
 const MOOD=[
  {chord:[-3,4,9],pad:.02,beat:.95,keep:.45,rest:11,vol:.05,oct:0},
  {chord:[-3,0,8],pad:.024,beat:1.05,keep:.55,rest:13,vol:.045,minor:1,oct:-12},
@@ -497,7 +755,19 @@ const MOOD=[
  {chord:[-3,4,7],pad:.014,sea:.05,beat:1.0,keep:.5,rest:12,vol:.05,oct:0},
  {chord:[-4,0,8],pad:.026,sea:.03,beat:.72,keep:.85,rest:9,vol:.05,minor:1,oct:-12},
  {chord:[0,4,12],pad:.018,sea:.035,bird:1,beat:.5,keep:1,rest:8,vol:.075,oct:0},
- {chord:[-6,0,6],pad:.03,sea:.045,beat:1.3,keep:.7,rest:8,vol:.05,minor:1,sour:35,oct:-12,heart:1}];
+ {chord:[-6,0,6],pad:.03,sea:.045,beat:1.3,keep:.7,rest:8,vol:.05,minor:1,sour:35,oct:-12,heart:1},
+ {chord:[-3,4,7],pad:.012,sea:.05,bird:1,beat:1.05,keep:.4,rest:13,vol:.045,oct:0},
+ {chord:[-3,0,8],pad:.024,sea:.04,beat:1.1,keep:.5,rest:12,vol:.045,minor:1,oct:-12},
+ {chord:[0,7,16],pad:.016,sea:.03,bird:1,beat:.48,keep:1,rest:9,vol:.07,oct:0},
+ {chord:[-6,0,6],pad:.028,sea:.03,beat:1.3,keep:.55,rest:10,vol:.045,minor:1,sour:35,oct:-12,heart:1},
+ {chord:[-3,4,9],pad:.014,beat:1,keep:.4,rest:13,vol:.045,oct:0},
+ {chord:[-3,2,9],pad:.02,beat:.8,keep:.8,rest:11,vol:.05,minor:1,oct:0},
+ {chord:[0,7,16],pad:.014,bird:1,beat:.5,keep:1,rest:9,vol:.065,oct:0},
+ {chord:[-6,0,6],pad:.028,beat:1.3,keep:.5,rest:10,vol:.045,minor:1,sour:35,oct:-12,heart:1},
+ {chord:[-3,4,7],pad:.012,sea:.045,tap:.09,beat:1.1,keep:.35,rest:15,vol:.04,oct:0},
+ {chord:[-3,0,8],pad:.024,sea:.03,beat:1.1,keep:.5,rest:12,vol:.045,minor:1,oct:-12},
+ {chord:[0,4,12],pad:.018,sea:.03,bird:1,beat:.46,keep:1,rest:7,vol:.08,oct:0},
+ {chord:[-3,4,9],pad:.022,sea:.03,tap:.2,beat:.8,keep:.8,rest:10,vol:.055,oct:0}];
 let ac,master,room,noiseBuf,pads=[],soundOn=true,mood=null,step=0,nextNote=0,nextBird=0,nextLeak=0,nextWave=0;
 const hz=n=>261.63*2**(n/12);
 function audio(){
@@ -533,6 +803,7 @@ function score(T,now){
  if(lock){ // Only one quiet thing leaks out, and rarely
   if(now>nextLeak){if(key===3){knock(.16,.42);nextLeak=now+14000}else if(key===7&&(noted('5:glass'))){thump(0,75,.2);thump(.26,65,.13);nextLeak=now+1900}else{pluck(TUNE[step%3][0],0,.02,2.5);step++;nextLeak=now+5200}}return}
  if(M.heart&&now>nextLeak){thump(0,75,.13);thump(.27,65,.08);nextLeak=now+1700}
+ if(M.tap&&now>nextLeak){knock(M.tap,.42);nextLeak=now+11000}
  if(M.sea&&now>nextWave){wave(M.sea);nextWave=now+16000+Math.random()*16000}
  if(M.bird&&now>nextBird){bird();nextBird=now+4000+Math.random()*8000}
  if(now>nextNote){if(step===0)swell(M);const[n,b]=TUNE[step],k=M.minor?({16:15,9:8}[n]??n):n;
@@ -562,7 +833,7 @@ let lens=1;                           // focal scale of the last frame, reused t
 function draw(T,t){
  const px=Math.min(devicePixelRatio||1,1.75),w=Math.round(innerWidth*px),h=Math.round(innerHeight*px);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
  gl.viewport(0,0,w,h);gl.clearColor(...W[T.a].ink,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- const F=mode==='motion'&&w>h?w/h/Math.tan(37*rad):1/Math.tan((w>h?62:74)*rad/2),n=.05,f=20,{r,u,f:d}=cam,e=eye();lens=F;
+ const F=mode==='motion'&&w>h?w/h/Math.tan(37*rad):1/Math.tan((w>h?62:74)*rad/2),n=.05,f=30,{r,u,f:d}=cam,e=eye();lens=F;
  const Pm=[F*h/w,0,0,0,0,F,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0],Vm=[r[0],u[0],-d[0],0,r[1],u[1],-d[1],0,r[2],u[2],-d[2],0,-dot(r,e),-dot(u,e),dot(d,e),1];
  gl.uniformMatrix4fv(U.M,false,mul(Pm,Vm));gl.uniform1f(U.px,px);gl.uniform1f(U.time,t%60);gl.uniform1f(U.mixv,T.m);gl.uniform1f(U.snow,T.snow);gl.uniform1f(U.fog,T.fog);
  [[T.a,0],[T.b,1]].forEach(([i,sec])=>{if(sec?T.m<=0:T.m>=1)return;const q=W[i],m=meshes[meshFor(i)];
@@ -595,7 +866,7 @@ function play(T,dt,now){
  const id=best?T.world+':'+best.id:'';if(id!==target){target=id;dwell=0}
  dwell+=dt;$('ring').setAttribute('opacity',best?1:.35);$('ring').setAttribute('r',best?16:13);
  if(now>toast){
-  if(best&&dwell>.25){hot=best;hotUntil=now+1600;const t=read(best),rk=best.id+t;say(best.title,t);if(!state.read.includes(rk)){state.read.push(rk);chime(false)}note(id);best.seen?.();if(best.opens!=null)unlock(best.opens)}
+  if(best&&dwell>.25){hot=best;hotUntil=now+1600;const t=read(best),rk=best.id+t;say(typeof best.title==='function'?best.title():best.title,t);if(!state.read.includes(rk)){state.read.push(rk);chime(false)}note(id);best.seen?.();if(best.opens!=null)unlock(best.opens)}
   else if(T.lock!=null){hot=null;say(...LOCK[T.lock]())}
   else if(!best&&(!hot?.act?.()||now>hotUntil)){hot=null;$('say').classList.remove('on')}
  }else hot=null;
@@ -606,20 +877,23 @@ function play(T,dt,now){
 /* ---------- Notebook and map ---------- */
 function note(k){if(state.notes.includes(k))return;state.notes.push(k);$('count').textContent=state.notes.length}
 // Each scene is drawn as a compass: now on top, that night left, before right, the locked view below. Lines are links that kept the phone's orientation.
+const found=i=>i===0||[0,1,2,3].some(t=>open(i*4+t));
 function drawMap(){
- const cx=170,pos=[[0,-46],[-106,0],[106,0],[0,46]],Y=[78,262],known=[1,open(4)||open(5)||open(6)],now=tuned().world;let h='';
- for(const[a,b]of LINKS)if(open(a)&&open(b)&&(a!==0||F().aspirin)){const t=a%4,x=cx+pos[t][0];h+=t===0?`<path d="M${cx+48} ${Y[0]-46}H332V${Y[1]-46}H${cx+48}"/>`:`<path d="M${x} ${Y[0]+16}V${Y[1]-16}"/>`}
-  if(F().told)h+=`<path d="M${cx-48} ${Y[0]-46}H4V367H62"/><text x="${cx}" y="372">The marina, not built yet</text>`;
- Y.forEach((y,s)=>{if(!known[s]){h+=`<text class="dim" x="${cx}" y="${y+5}">Somewhere I can’t remember</text>`;return}
+ const cx=170,H=184,pos=[[0,-46],[-106,0],[106,0],[0,46]],Y=i=>78+i*H,now=tuned().world;let h='';
+ for(const[a,b,side]of LINKS)if(open(a)&&open(b)&&(b!==4||F().aspirin)){const t=a%4,x=cx+pos[t][0],ya=Y(a>>2)+pos[t][1],yb=Y(b>>2)+pos[t][1];
+  // Neighbours join straight down. The rest run past the edge of the map, at x = side.
+  h+=side==null?`<path d="M${x} ${ya+15}V${yb-15}"/>`:`<path d="M${cx+(side>cx?56:-56)} ${ya}H${side}V${yb}H${cx+(side>cx?56:-56)}"/>`}
+ const last=SCENES.findIndex((_,i)=>!found(i)),shown=last<0?SCENES.length:last+1;   // the found ones, and one blank after them
+ for(let s=0;s<shown;s++){const y=Y(s);if(!found(s)){h+=`<text class="dim" x="${cx}" y="${y-20}">Somewhere I can’t remember</text>`;continue}
   h+=`<text class="nm" x="${cx}" y="${y+6}">${SCENES[s].name}</text>`;
   pos.forEach(([dx,dy],t)=>{const w=s*4+t,known=open(w)&&(state.easy||state.been[w]),c=!known?'off':w===now?'here':state.been[w]?'':'new',x=cx+dx,label=known?W[w].name:'?';
-   h+=`<g class="${c}"><rect x="${x-(t%3?56:48)}" y="${y+dy-15}" width="${t%3?112:96}" height="30" rx="3"/><text x="${x}" y="${y+dy+5}">${label==='Three weeks before'?'3 weeks before':label}</text></g>`})});
- $('map').innerHTML=h;
+   h+=`<g class="${c}"><rect x="${x-56}" y="${y+dy-15}" width="112" height="30" rx="3"/><text x="${x}" y="${y+dy+5}">${label.replace(/^(Two|Three|Five) /,m=>({Two:2,Three:3,Five:5})[m.trim()]+' ')}</text></g>`})}
+ $('map').innerHTML=h;$('map').setAttribute('viewBox',`-16 0 372 ${last<0?shown*H-28:last*H+80}`);
 }
 function openBook(){
- drawMap();const known=[0,...(open(4)||open(5)||open(6)?[1]:[])];
+ drawMap();const known=SCENES.map((_,i)=>i).filter(found);
  $('places').innerHTML=known.length>1?known.filter(i=>i!==state.scene).map(i=>`<button data-go="${i}">Go to ${SCENES[i].name.toLowerCase()}</button>`).join(''):'';
- $('notes').innerHTML=SCENES.map((s,i)=>[0,2,1,3].map(t=>{const w=i*4+t,c=CLUES[w].filter(c=>noted(w+':'+c.id));return c.length?`<h3>${s.name}, ${s.times[t].toLowerCase()}</h3>`+c.map(c=>`<p><b>${c.title}.</b> ${read(c)}</p>`).join(''):''}).join('')).join('')||'<p class="sub">Nothing yet. Aim at things to remember them.</p>';
+ $('notes').innerHTML=SCENES.map((s,i)=>[0,2,1,3].map(t=>{const w=i*4+t,c=CLUES[w].filter(c=>noted(w+':'+c.id));return c.length?`<h3>${s.name}, ${s.times[t].toLowerCase()}</h3>`+c.map(c=>`<p><b>${typeof c.title==='function'?c.title():c.title}.</b> ${read(c)}</p>`).join(''):''}).join('')).join('')||'<p class="sub">Nothing yet. Aim at things to remember them.</p>';
  $('hintT').textContent='';asked=0;$('hint').textContent='Give me a hint';showEasy();$('book').hidden=false;$('book').scrollTop=0;$('close').focus();
 }
 $('bookBtn').onclick=openBook;$('close').onclick=()=>$('book').hidden=true;$('center').onclick=recentre;
