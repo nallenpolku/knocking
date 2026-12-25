@@ -18,12 +18,12 @@ In motion mode, dragging sideways also shifts the direction you face. Arriving i
 
 A scene is one place at four times. How you hold the phone picks the time:
 
-| Phone | Time | Hallway | Dinner |
-|---|---|---|---|
-| Upright | Now, or the latest time | Now | This morning |
-| Rolled left | That night | That night | That night |
-| Rolled right | Before | Three weeks before | A year before |
-| Upside down | The locked view | Some day | After the glass |
+| Phone | Time | Hallway | Dinner | Marina |
+|---|---|---|---|---|
+| Upright | Now, or the latest time | Now | This morning | This morning |
+| Rolled left | That night | That night | That night | That night |
+| Rolled right | Before | Three weeks before | A year before | That autumn |
+| Upside down | The locked view | Some day | After the glass | Five minutes later |
 
 Only the hallway's upright view is called "Now". It is the present, and everything else is a memory.
 
@@ -46,7 +46,7 @@ Some clues offer a link to another scene. A link keeps the phone's orientation, 
 
 Things can be taken, used or shown only in the hallway's "Now". Trying in a memory fails: "My fingers close on air. This already happened."
 
-What you have done in the present changes it. A thing you picked up is gone, and the detective reacts to what you show him.
+What you have done in the present changes it. A thing you picked up is gone, and the detective reacts to what you show him. Each time you give him something that counts, the present moves by one breath: a page tells what happens, and the people at the door have changed when it closes.
 
 ## The notebook
 
@@ -57,5 +57,5 @@ What you have done in the present changes it. A thing you picked up is gone, and
 
 ## Current limits
 
-- Two scenes are built. The prototype ends when the detective reacts to the evidence.
+- Three scenes are built, and the story isn't finished.
 - Progress isn't saved on a normal web host. Reloading starts again.
