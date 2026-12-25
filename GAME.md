@@ -18,12 +18,12 @@ In motion mode, dragging sideways also shifts the direction you face. Arriving i
 
 A scene is one place at four times. How you hold the phone picks the time:
 
-| Phone | Time | Hallway | Dinner | Marina |
-|---|---|---|---|---|
-| Upright | Now, or the latest time | Now | This morning | This morning |
-| Rolled left | That night | That night | That night | That night |
-| Rolled right | Before | Three weeks before | A year before | That autumn |
-| Upside down | The locked view | Some day | After the glass | Five minutes later |
+| Phone | Time | Hallway | Dinner | Marina | Her office |
+|---|---|---|---|---|---|
+| Upright | Now, or the latest time | Now | This morning | This morning | This morning |
+| Rolled left | That night | That night | That night | That night | That evening |
+| Rolled right | Before | Three weeks before | A year before | That autumn | Two weeks before |
+| Upside down | The locked view | Some day | After the glass | Five minutes later | Late that night |
 
 Only the hallway's upright view is called "Now". It is the present, and everything else is a memory.
 
@@ -57,5 +57,5 @@ What you have done in the present changes it. A thing you picked up is gone, and
 
 ## Current limits
 
-- Three scenes are built, and the story isn't finished.
+- Four scenes are built, and the story isn't finished.
 - Progress isn't saved on a normal web host. Reloading starts again.

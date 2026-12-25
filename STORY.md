@@ -49,6 +49,8 @@ It ends at the same door, some day later. There is a knock, and it is Ilona, unh
 | Ring on the restaurant table | She never takes it off, so its being there is wrong. She left it herself, as a sign |
 | Visiting card on the hall table | Hagen left it when he took Ilona's statement |
 | Red torch | Hagen wears it on the boat, on the quay and at your door |
+| Grey coat's hem | Ilona hid the photograph there, and left the coat at home on purpose |
+| Your glove in her office | They had you with them while Rask searched it |
 | Harbour clock | Shows that Hagen reported the murder before you were home |
 | Your cold keys | You have just come in |
 
@@ -72,6 +74,14 @@ Steps 6 and 7 can be skipped. Once Ilona has mentioned the coat, the aspirin can
 13. **Marina, left.** Five past ten, and a red light on deck. Together they open the locked view.
 14. **Marina, upside down.** Five minutes later: a police cap, the red torch, and your address on the radio.
 15. **Hallway, now.** Ask the detective who reported it. Hagen, at ten past ten. The detective has his notes out, and Hagen's hand has closed over his torch.
+16. **Marina, right.** Once Hagen is named, Ilona's camera matters. She leads to her office.
+17. **Office, right.** She is sewing something flat into the grey coat. Her diary opens the evening of the dinner.
+18. **Hallway, now.** Unpick the hem, take the photograph and show it to the detective. He turns to Hagen and asks where she is.
+19. **Office, left.** She left the coat at home on purpose. The cabinet she locks opens this morning.
+20. **Office, upright.** Searched with her keys. Your glove under the visitor's chair opens the locked view.
+21. **Office, upside down.** "She stays in the boathouse until she tells us."
+
+Steps 19 to 21 can come before 18.
 
 The visiting card in the hallway, three weeks before, can be found at any time. It explains the calendar.
 
@@ -79,5 +89,5 @@ The hallway's upside-down view, the ending, is modelled but nothing opens it yet
 
 ## Decided, not built yet
 
-- **Ilona's office** and **the boathouse**, each followed by something to do in the hallway now.
+- **The boathouse**, followed by something to do in the hallway now.
 - **The ending**, reached from the boathouse with the phone upside down.
