@@ -39,7 +39,7 @@ A view is a number: `scene * 4 + time`.
 - `been`: which views have been visited
 - `notes`: clues seen, as `"view:id"`
 - `read`: clue texts seen, used by the stars in guidance mode
-- `flags`: story facts, such as `need`, `aspirin`, `boat`, `scarf`, `told`
+- `flags`: story facts, such as `need`, `aspirin`, `boat`, `scarf`. Those that move the present, in order: `told`, `named`, `shown`, `sent`. `home` is the ending
 - `scene`: the current scene
 - `easy`: guidance on or off
 
@@ -86,7 +86,9 @@ The sensor needs https and, on iOS, a permission request from a tap. If no readi
 
 Units are metres. The player is near the origin and faces -z, with +x to the right. Each builder runs once per view at start and bakes everything into one vertex list.
 
-- `box`, `limb` (a tapered tube) and `ball` are the primitives.
+- `box`, `limb` (a tapered tube), `ball` and `quad` are the primitives.
+- `letters` writes signs from a small built-in block font. Add a letter to `FONT` before using it.
+- `kestrel` is the boat, used in two scenes.
 - `fig` makes a person, `cloth` a strip of fabric. `chair` and `glass` are ready-made props.
 - `shade` adds an invisible box that casts a shadow. At most 12 per view are used.
 

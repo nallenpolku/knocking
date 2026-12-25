@@ -51,6 +51,8 @@ It ends at the same door, some day later. There is a knock, and it is Ilona, unh
 | Red torch | Hagen wears it on the boat, on the quay and at your door |
 | Grey coat's hem | Ilona hid the photograph there, and left the coat at home on purpose |
 | Your glove in her office | They had you with them while Rask searched it |
+| Padlock on the boathouse | Rask put it on that night |
+| Mark on the boathouse post | You cut it one summer, so you had heard her knock there before |
 | Harbour clock | Shows that Hagen reported the murder before you were home |
 | Your cold keys | You have just come in |
 
@@ -80,14 +82,24 @@ Steps 6 and 7 can be skipped. Once Ilona has mentioned the coat, the aspirin can
 19. **Office, left.** She left the coat at home on purpose. The cabinet she locks opens this morning.
 20. **Office, upright.** Searched with her keys. Your glove under the visitor's chair opens the locked view.
 21. **Office, upside down.** "She stays in the boathouse until she tells us."
+22. **Hallway, now.** The detective is still asking where she is. That leads to the boathouse.
+23. **Boathouse, upright.** A new padlock opens that night. A mark on the post opens an old summer. Something soft bumps against the door.
+24. **Boathouse, left.** Ilona is led in, and her knuckles touch the frame three times.
+25. **Boathouse, right.** An old summer: she knocks on the same door, three times, the way she always does.
+26. **Boathouse, upright.** The bumping is three knocks. She was behind that door this morning.
+27. **Hallway, now.** Tell the detective where she is. Hagen is gone from the step, and the detective is on his radio.
+28. **Boathouse, upside down.** An hour from now. The padlock is cut, and three knocks come from the inside. Opening the door leads to the ending.
+29. **Hallway, upside down.** Some day. Three knocks, and Ilona has lost her keys again.
 
 Steps 19 to 21 can come before 18.
 
 The visiting card in the hallway, three weeks before, can be found at any time. It explains the calendar.
 
-The hallway's upside-down view, the ending, is modelled but nothing opens it yet.
+## How she is saved
 
-## Decided, not built yet
+Hagen's report made her dead, so nobody was looking for her. You show that it was made before you were home, that he knew the man who took her, and which door she is behind. The detective goes there and cuts the lock.
 
-- **The boathouse**, followed by something to do in the hallway now.
-- **The ending**, reached from the boathouse with the phone upside down.
+## Open
+
+- Whether an hour from now and some day are too certain for a player who doubts that every view is true.
+- What happens to Rask. Nothing in the game says.
